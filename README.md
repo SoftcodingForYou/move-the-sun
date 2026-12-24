@@ -1,10 +1,15 @@
 <p align="center">
-  <img src="docs/screenshots/titulo.jpg" alt="Pantalla de inicio de Mueve el sol: las letras del título proyectan su sombra sobre el prado" width="760">
+  <a href="https://softcodingforyou.github.io/move-the-sun/"><img src="docs/screenshots/titulo.jpg" alt="Pantalla de inicio de Mueve el sol: las letras del título proyectan su sombra sobre el prado" width="760"></a>
 </p>
 
 <p align="center">
   <b>Arrastra el sol, estira las sombras y lleva a Copo a casa.</b><br>
   Un juego en castellano para peques desde los 5 años.
+</p>
+
+<p align="center">
+  <a href="https://softcodingforyou.github.io/move-the-sun/"><b>▶ Jugar ahora</b></a><br>
+  Gratis, en el navegador: ordenador, tableta o teléfono. Sin instalar nada.
 </p>
 
 <p align="center">
