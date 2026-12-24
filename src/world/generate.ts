@@ -6,7 +6,8 @@
 
 import { dice } from './colors';
 import { LEVELS, type Level, type Spot } from './levels';
-import { DROP, SLIDE, bridge, shadowPoint, type Point, type LetterKind, type Thing, type ThingKind } from './shadow';
+import { openings, opensAt } from './paths';
+import { DROP, SLIDE, shadowPoint, type Point, type LetterKind, type Thing, type ThingKind } from './shadow';
 
 /** Where things and spots may be: on the ground, and not behind the dark plants in the corners. */
 const inside = ({ x, y }: Point) => x > 120 && x < 936 && y > 312 && y < 640 && (y < 560 || (x > 250 && x < 806));
@@ -20,7 +21,7 @@ export const HOME = { w: 122, h: 80 };
 const COPO = 70; // its height
 
 export interface Challenge {
-  hops: number; // bridges on the way home
+  hops: number; // how often the way home stops at a spot
   treats: number;
   turn: number; // how often the sun has to change sides
 }
@@ -35,26 +36,25 @@ export const challenge = (index: number): Challenge => {
   return { hops, treats, turn: Math.min(0.9, 0.6 + step * 0.03) };
 };
 
-/** On how much of the sun's way (0..1) there is a bridge between two spots. */
-export function openness(level: Level, a: Point, b: Point): number {
-  let open = 0;
-  for (let s = -50; s <= 50; s++) if (bridge(level.things, s / 50, a, b)) open++;
-  return open / 101;
+/** A way counts for the plan of a level when it is open on at least this much of the sun's way (0..1). */
+export const STEADY = 0.09;
+
+const known = new WeakMap<Level, number[][]>();
+function linksOf(level: Level) {
+  if (!known.has(level)) known.set(level, openings(level));
+  return known.get(level)!;
 }
 
-/** Steps from every spot to `goal`, over all the bridges some position of the sun can make. */
-export function stepsTo({ spots, things }: Level, goal: number): number[] {
-  const linked = (a: number, b: number) => {
-    for (let s = -100; s <= 100; s++) if (bridge(things, s / 100, spots[a], spots[b])) return true;
-    return false;
-  };
+/** Steps from every spot to `goal`, over all the ways that don't need a steady hand. */
+export function stepsTo(level: Level, goal: number, open = linksOf(level), least = STEADY): number[] {
+  const { spots } = level;
   const steps = spots.map(() => Infinity);
   steps[goal] = 0;
   const queue = [goal];
   while (queue.length) {
     const at = queue.shift()!;
     spots.forEach((_, i) => {
-      if (steps[i] === Infinity && linked(at, i)) {
+      if (steps[i] === Infinity && open[at][i] >= least) {
         steps[i] = steps[at] + 1;
         queue.push(i);
       }
@@ -86,13 +86,7 @@ export function problem(level: Level): string | null {
   const { spots, things } = level;
   const wrong = clash(things, spots, spots[spots.length - 1]);
   if (wrong) return wrong;
-  for (let i = 1; i < spots.length; i++) if (bridge(things, level.sun, spots[0], spots[i])) return 'solves itself';
-  for (let i = 0; i < spots.length; i++) {
-    for (let j = 0; j < i; j++) {
-      const open = openness(level, spots[i], spots[j]);
-      if (open > 0 && open < 0.09) return 'needs a steady hand';
-    }
-  }
+  if (opensAt(level, level.sun)) return 'solves itself';
   if (!stepsTo(level, spots.length - 1).every(Number.isFinite)) return 'a spot out of reach';
   return null;
 }
@@ -168,9 +162,12 @@ function attempt(roll: () => number, { hops, treats, turn }: Challenge): Level |
   spots.push(home);
 
   const level: Level = { sun: Math.round(between(-0.6, 0.6) * 20) / 20, things, spots };
+  // First a rough look for short cuts: it sorts out most of the bad ones quickly.
+  if (opensAt(level, level.sun) || stepsTo(level, spots.length - 1, openings(level, 8), 0.05)[0] < hops) return null;
   if (problem(level)) return null;
   // As many bridges as asked for: no short cut home, and it needs more than one position of the sun.
-  if (stepsTo(level, spots.length - 1)[0] < hops) return null;
+  // Short cuts that need a steady hand count here: at the edge of the sky anyone can hold the sun still.
+  if (stepsTo(level, spots.length - 1, linksOf(level), 0.001)[0] < hops) return null;
   return level;
 }
 
@@ -179,7 +176,7 @@ export function generate(index: number): Level {
   const roll = dice(index * 31 + 7);
   for (let hops = wanted.hops; hops >= 2; hops--) {
     for (let treats = wanted.treats; treats >= 1; treats--) {
-      for (let i = 0; i < 2500; i++) {
+      for (let i = 0; i < 20000; i++) {
         const level = attempt(roll, { ...wanted, hops, treats });
         if (level) return level;
       }

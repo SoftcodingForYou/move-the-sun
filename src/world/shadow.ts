@@ -8,6 +8,10 @@
 export const SLIDE = 1.9;
 /** ...and how far towards the player (always the same). */
 export const DROP = 0.6;
+/** The round shade at every spot. */
+export const SHADE = { rx: 54, ry: 26 };
+/** How wide the line around the shadows is drawn: half of it makes them larger. */
+export const margin = (sun: number) => 3 + 11 * Math.abs(sun);
 /** How close the middle of a shadow has to be to a spot to cover it. Generous, because small children play,
  *  and more so for wide things: where the picture shows a bridge, there has to be one. */
 export const tolerance = (t: Thing) => Math.max(30, t.w * 0.55);

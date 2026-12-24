@@ -9,7 +9,7 @@ import { GREY, LIT, alpha, dice, mix, type Ink } from './colors';
 import { paintCopo, paintIgloo, paintTreat } from './copo';
 import { blob, glow, haze, outlineOf, paintThing, type Picture } from './paint';
 import { HORIZON, distance, drift, front, ground, lightColor, near, paintSun, sky } from './scenery';
-import { DROP, SLIDE } from './shadow';
+import { DROP, SHADE, SLIDE, margin } from './shadow';
 import { bareSpots } from './levels';
 import type { World } from './world';
 
@@ -61,7 +61,7 @@ function shadowsOf({ level, sun }: World): Path2D {
   for (const t of level.things) all.addPath(outlineOf(t), new DOMMatrix([1, 0, sun * SLIDE, -DROP, t.x, t.y]));
   for (const p of level.spots) {
     const shade = new Path2D();
-    shade.ellipse(p.x, p.y, 54, 26, 0, 0, Math.PI * 2, true); // (the shadows are mirrored: anticlockwise)
+    shade.ellipse(p.x, p.y, SHADE.rx, SHADE.ry, 0, 0, Math.PI * 2, true); // (the shadows are mirrored: anticlockwise)
     all.addPath(shade);
   }
   return all;
@@ -81,8 +81,6 @@ function shady(ctx: Ctx, { level, sun }: World, f: Flower): boolean {
     return inside;
   });
 }
-
-const margin = (sun: number) => 3 + 11 * Math.abs(sun);
 
 function nightFlower(ctx: Ctx, f: Flower, time: number) {
   const r = 4.6 * f.size * f.open;
@@ -246,7 +244,7 @@ function scene(ctx: Ctx, world: World, time: number, ink: Ink, pop: number) {
     else if (p.treat && !world.taken.has(i)) items.push({ y: p.y, paint: () => card(ctx, 'treat', '', 3, p.x, p.y, [64, 104, 32], (c) => larger(c, 1.25, () => paintTreat(c, 0, 0, time))) });
   });
   const w = world.walk;
-  const dir = w ? Math.sign(level.spots[w.to].x - level.spots[world.at].x) * (w.back ? -1 : 1) || 1 : Math.max(-1, Math.min(1, (at.x - c.x) / 200));
+  const dir = w ? world.heading : Math.max(-1, Math.min(1, (at.x - c.x) / 200));
   items.push({
     y: c.y + 8,
     paint: () => card(ctx, 'copo', '', 1, c.x, c.y + 9, [62, 108, 14], (x) => larger(x, 1.22 * pop, () => paintCopo(x, 0, 0, { time, walking: !!w, hot: !!w?.back, happy: world.done, dir }))),

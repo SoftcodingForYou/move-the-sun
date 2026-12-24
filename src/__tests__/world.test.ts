@@ -1,15 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, bareSpots } from '../world/levels';
+import { LEVELS, bareSpots, type Level } from '../world/levels';
 import { bridge, covers, shadowPoint, type Thing } from '../world/shadow';
 import { timeOfDay } from '../world/clock';
 import { brightness } from '../world/colors';
 import { SHEET_H, partsOf, turn } from '../world/shapes';
 import { challenge, generate, problem, stepsTo } from '../world/generate';
+import { along, openings, ways } from '../world/paths';
 import { TITLE } from '../world/title';
 import { World } from '../world/world';
 
 const tree: Thing = { kind: 'arbol', x: 300, y: 300, w: 80, h: 120 };
 const DT = 1 / 60;
+/** A level where the shadows of two trees and a tower join in the morning. */
+const JOINED: Level = {
+  sun: -0.25,
+  things: [
+    { kind: 'arbol', x: 301, y: 327, w: 152, h: 202 },
+    { kind: 'arbol', x: 436, y: 336, w: 148, h: 197 },
+    { kind: 'torre', x: 645, y: 421, w: 115, h: 205 },
+  ],
+  spots: [
+    { x: 263, y: 361 },
+    { x: 171, y: 442 },
+    { x: 436, y: 336 },
+    { x: 645, y: 421 },
+    { x: 899, y: 528, treat: true },
+    { x: 390, y: 525 },
+  ],
+};
 const still = { dir: 0, target: null } as const;
 
 describe('shadows', () => {
@@ -99,6 +117,7 @@ describe('made-up levels', () => {
       const level = generate(n);
       expect(problem(level), `level ${n + 1}`).toBeNull();
       expect(stepsTo(level, level.spots.length - 1)[0], `level ${n + 1}`).toBeGreaterThanOrEqual(challenge(n).hops);
+      expect(stepsTo(level, level.spots.length - 1, openings(level), 0.001)[0], `short cut in level ${n + 1}`).toBeGreaterThanOrEqual(challenge(n).hops);
       expect(level.spots.filter((s) => s.treat).length, `level ${n + 1}`).toBe(challenge(n).treats);
     }
   });
@@ -134,6 +153,55 @@ describe('the creature', () => {
     expect(events).toContain('hot');
     expect(w.walk).toBeNull();
     expect(w.at).toBe(0);
+  });
+  it('goes back over a bridge made for it, but not when the sun only passes by', () => {
+    const w = new World(1);
+    const go = (seconds: number, target: number) => {
+      for (let t = 0; t < seconds; t += DT) w.step(DT, { dir: 0, target });
+    };
+    go(6, -0.7);
+    expect(w.at).toBe(1); // over to the house...
+    go(10, -0.7);
+    expect(w.at).toBe(1); // ...where it stays while the sun rests
+    go(3, 0);
+    expect(w.at).toBe(1); // no shadow links the two here
+    go(6, -0.7);
+    expect(w.at).toBe(0); // back again
+    go(3, 0);
+    go(6, -0.7);
+    expect(w.at).toBe(1);
+    go(3, -1);
+    for (let t = 0; t < 1; t += DT) {
+      w.step(DT, { dir: 0, target: 0.7 });
+      expect(w.walk?.to).not.toBe(0); // swept past: straight on to the igloo
+    }
+    go(6, 0.7);
+    expect(w.done).toBe(true);
+  });
+  it('walks along joined shadows, without a jump', () => {
+    expect(bridge(JOINED.things, -0.78, JOINED.spots[0], JOINED.spots[4])).toBeNull(); // no single shadow reaches that far
+    const way = ways(JOINED, -0.78, 0)[4]!;
+    expect(way.length).toBeGreaterThan(2);
+    expect(along(way, 0)).toEqual(JOINED.spots[0]);
+    expect(along(way, 1)).toMatchObject({ x: 899, y: 528 });
+    expect(ways(JOINED, -0.78, 1).every((x) => x === null)).toBe(true); // the lower mushroom lies in the light
+
+    const w = new World(20, JOINED);
+    for (let t = 0; t < 20 && !w.taken.size; t += DT) {
+      const { x, y } = w.creature;
+      w.step(DT, { dir: 0, target: -0.78 + 0.04 * Math.sin(t * 3) }); // with an unsteady hand
+      expect(Math.hypot(w.creature.x - x, w.creature.y - y)).toBeLessThan(10);
+    }
+    expect(w.taken.has(4)).toBe(true);
+  });
+  it('settles down when the sun rests, wherever that is', () => {
+    for (const n of [2, 8, 16, 20, 21]) {
+      const w = new World(n);
+      for (const target of [-0.9, 0.7, -0.6, 0.4, -0.3, 0.9, -0.7, 0.55]) {
+        for (let t = 0; t < 25; t += DT) w.step(DT, { dir: 0, target });
+        expect(w.walk, `level ${n + 1}, sun ${target}`).toBeNull();
+      }
+    }
   });
   it('picks up a treat and comes back', () => {
     const w = new World(2);

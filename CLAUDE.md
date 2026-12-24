@@ -35,13 +35,17 @@ meadow and the title screen; the sounds and further landscapes are still to come
   start, without end. A level comes from its number alone, so it can be played again and problems can be
   reproduced. Changing the generator changes the levels. `challenge` sets the difficulty.
 - Every shadow needs something that throws it: a spot where no thing stands gets a mushroom (`bareSpots`).
-- The creature walks by itself. It waits in a shady spot; when one shadow covers both its spot and the next
-  one on the way home (or to a treat that is still there), it crosses. If the shadow moves away it runs back.
+- The creature walks by itself. It waits in a shady spot and crosses when a dark patch links it with a spot that is
+  closer to home (or to a treat that is still there). **Joined shadows count**: `world/paths.ts` finds where the outlines
+  in the picture touch and gives the way through them, so whatever looks like a way is one. If the shadow moves
+  away it runs back. Ways that lead elsewhere (even back) count too, but only if they opened while it waited there.
+  It hesitates four times as long after each such detour: otherwise a sun swinging to and fro keeps it from home.
 - The finger can be anywhere on the picture; the sun glides to where it is, sideways.
 - A level (`world/levels.ts`) is a list of things that throw shadows and of spots (first = start, last = home,
   `treat` = something nice on a side path). From a thing at height `h`, a spot can be up to `0.6 × h` px lower
   and about three times as far to the side as it is lower. The tests check that every level can be finished,
-  doesn't solve itself, and that every bridge stays open over at least 8 % of the sun's way.
+  doesn't solve itself, and that there is a way home using only links that are open over at least 9 % of the sun's way
+  (`STEADY`). In made-up levels no short cut home may exist at all.
 - The stage is 768×576 as in Vozimón; the world on it is `ZOOM` times as large (1056×792) and drawn smaller.
   Levels are laid out in world coordinates. On a phone held upright it
   is small: see below.
@@ -102,7 +106,7 @@ worth reading. Read it, copy from it, but don't change it from here.
 
 ## Architecture (src/)
 
-- `world/` – `shadow.ts` (geometry), `levels.ts`, `world.ts` (the simulation: `World.step(dt, controls)` returns
+- `world/` – `shadow.ts` (geometry), `paths.ts` (where Copo can walk), `levels.ts`, `world.ts` (the simulation: `World.step(dt, controls)` returns
   events for sounds), `generate.ts` (made-up levels and their checks),
   `renderer.ts` (puts the picture together), `scenery.ts` (landscape), `shapes.ts` (things as
   lists of parts), `paint.ts` (drawing helpers), `copo.ts` (Copo, igloo, treats), `colors.ts`, `clock.ts`.
