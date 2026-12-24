@@ -1,0 +1,268 @@
+:root {
+  /* The same ink outlines and paper as Vozimón; the game's own colours are at the end of this file. */
+  --ink: #2a2238;
+  --paper: #fffdf4;
+  --paper-shade: #ebe2c8;
+  --sel: #f8d038;
+  --good: #4cb04c;
+  --bad: #e44a40;
+  --depth: 0 5px 0 var(--ink);
+  --lettering:
+    -2px -2px 0 var(--ink), 0 -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), -2px 2px 0 var(--ink),
+    2px 2px 0 var(--ink), 0 5px 0 var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--around);
+  color: var(--ink);
+  font-family: 'Andika', 'Trebuchet MS', system-ui, sans-serif; /* made for children learning to read */
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--around);
+}
+
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  overflow: hidden;
+  font-size: 24px;
+  line-height: 1.25;
+  transform-origin: center center;
+}
+
+.stage.upper,
+.stage.upper button {
+  text-transform: uppercase; /* browsers reset this on buttons, so name them too */
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+}
+
+/* ------------------------------------------------------------- panels and lists */
+
+.panel {
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 -5px 0 var(--paper-shade),
+    var(--depth);
+}
+
+.dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 12, 30, 0.55);
+}
+
+.dialog {
+  min-width: 360px;
+  max-width: min(560px, 92%);
+  padding: 18px 22px 24px;
+}
+
+.dialog-title {
+  margin: 0 0 12px;
+  font-size: 30px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.dialog-text {
+  margin: 0 0 16px;
+  font-size: 21px;
+  text-align: center;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 14px;
+  font-size: 27px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+}
+
+.opt.sel {
+  background: var(--sel);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+.opt .cursor {
+  width: 20px;
+  flex-shrink: 0;
+  font-size: 19px;
+}
+
+.opt small {
+  display: block;
+  font-size: 18px;
+  opacity: 0.75;
+}
+
+.keycap,
+.round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.35em;
+  font-size: 0.85em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: inset 0 -3px 0 var(--paper-shade);
+}
+.round {
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: none;
+}
+.round.yes {
+  color: var(--paper);
+  background: var(--good);
+}
+.round.no {
+  color: var(--paper);
+  background: var(--bad);
+}
+
+.menu-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 20;
+  width: 60px;
+  height: 60px;
+  font-size: 28px;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+}
+
+/* ------------------------------------------------------------- title screen */
+
+.title-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.title-screen h1 {
+  margin: 0;
+  font-size: 84px;
+  line-height: 1.05;
+  color: var(--title);
+  text-shadow: var(--lettering);
+}
+
+.press {
+  margin: 0;
+  padding: 8px 24px;
+  font-size: 32px;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: var(--depth);
+}
+
+.keys-help,
+.for-adults {
+  margin: 0;
+  max-width: 560px;
+  padding: 6px 16px;
+  font-size: 20px;
+  background: rgba(255, 253, 244, 0.85);
+  border-radius: 12px;
+}
+
+/* ------------------------------------------------------------- Mueve el sol */
+
+:root {
+  --around: #2f2a4a;
+  --title: #ffb02e;
+}
+
+.title-screen {
+  background: linear-gradient(#8fd0ea, #ffe6b0 45%, #f3c274 45%);
+}
+
+.world {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* dragging moves the sun, not the page */
+}
+
+.level,
+.clock {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  margin: 0;
+  min-width: 48px;
+  padding: 4px 10px;
+  font-size: 26px;
+  font-weight: 700;
+  text-align: center;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.clock {
+  left: 72px;
+  min-width: 92px;
+  font-variant-numeric: tabular-nums; /* the numbers don't jump about */
+}

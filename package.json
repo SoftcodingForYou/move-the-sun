@@ -1,0 +1,29 @@
+{
+  "name": "mueve-el-sol",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "un juego para peques. Arrastra el sol y haz puentes de sombra.",
+  "scripts": {
+    "dev": "vite",
+    "dev:movil": "vite --host --mode movil",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/andika": "^5.3.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.6.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  }
+}
