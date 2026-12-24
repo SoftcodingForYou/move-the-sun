@@ -36,7 +36,17 @@ export function mist(color: string): string {
   return m;
 }
 
-export const LIT: Ink = (lit) => lit;
+// Sunlit things keep a little of the mist, so that the whole picture belongs together.
+const dusk = new Map<string, string>();
+export const LIT: Ink = (lit) => {
+  if (!lit.startsWith('#')) return lit;
+  let c = dusk.get(lit);
+  if (!c) {
+    if (dusk.size > 500) dusk.clear();
+    dusk.set(lit, (c = mix(lit, mist(lit), 0.08)));
+  }
+  return c;
+};
 export const GREY: Ink = (lit, grey) => grey ?? mist(lit);
 
 /** Morning (sun on the left), midday, evening. */

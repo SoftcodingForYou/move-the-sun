@@ -229,7 +229,7 @@ button {
 /* ------------------------------------------------------------- Mueve el sol */
 
 :root {
-  --around: #2f2a4a;
+  --around: #07141d;
   --title: #ffb02e;
 }
 
@@ -265,4 +265,13 @@ button {
   left: 72px;
   min-width: 92px;
   font-variant-numeric: tabular-nums; /* the numbers don't jump about */
+}
+
+/* In the game the frames step back: dark glass and pale letters. */
+.level,
+.clock,
+.menu-button {
+  color: #e6f3f1;
+  background: rgba(6, 20, 30, 0.55);
+  border: 2px solid rgba(190, 224, 228, 0.4);
 }

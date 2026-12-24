@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../world/levels';
+import { LEVELS, bareSpots } from '../world/levels';
 import { bridge, covers, shadowPoint, type Thing } from '../world/shadow';
 import { timeOfDay } from '../world/clock';
 import { brightness } from '../world/colors';
 import { SHEET_H, partsOf, turn } from '../world/shapes';
-import { World, stepsTo } from '../world/world';
+import { challenge, generate, problem, stepsTo } from '../world/generate';
+import { World } from '../world/world';
 
 const tree: Thing = { kind: 'arbol', x: 300, y: 300, w: 80, h: 120 };
 const DT = 1 / 60;
@@ -35,7 +36,7 @@ describe('the clock', () => {
 
 describe('the picture and the rules agree', () => {
   it('things are as high as the rules say, and their pieces run clockwise', () => {
-    for (const kind of ['arbol', 'casa', 'torre'] as const) {
+    for (const kind of ['arbol', 'casa', 'torre', 'seta'] as const) {
       const solid = partsOf(kind).filter((p) => !p.deco);
       expect(Math.min(...solid.flatMap((p) => p.pts.map(([, y]) => y))), kind).toBeCloseTo(-SHEET_H, 0);
       for (const p of solid) expect(turn(p.pts), kind).toBeGreaterThan(0);
@@ -73,6 +74,40 @@ describe('levels', () => {
       for (let t = 0; t < 400 && !w.done; t += DT) w.step(DT, { dir: 0, target: (Math.floor(t / 6) % 11) / 5 - 1 });
       expect(w.done).toBe(true);
     });
+  });
+});
+
+describe('made-up levels', () => {
+  const numbers = Array.from({ length: 40 }, (_, i) => i + LEVELS.length);
+  it('are the same every time', () => {
+    expect(generate(12)).toEqual(generate(12));
+    expect(generate(12)).not.toEqual(generate(13));
+  });
+  it('are as hard as planned and pass all the checks', () => {
+    for (const n of numbers) {
+      const level = generate(n);
+      expect(problem(level), `level ${n + 1}`).toBeNull();
+      expect(stepsTo(level, level.spots.length - 1)[0], `level ${n + 1}`).toBeGreaterThanOrEqual(challenge(n).hops);
+      expect(level.spots.filter((s) => s.treat).length, `level ${n + 1}`).toBe(challenge(n).treats);
+    }
+  });
+  it('have something standing at every shady spot, and no mushroom hides another spot', () => {
+    for (const n of [0, 1, 2, ...numbers]) {
+      const level = n < LEVELS.length ? LEVELS[n] : generate(n);
+      const bare = bareSpots(level);
+      for (const s of level.spots.slice(0, -1)) {
+        const thing = level.things.some((t) => Math.hypot(t.x - s.x, t.y - s.y) < 34);
+        expect(thing || bare.includes(s), `level ${n + 1}`).toBe(true);
+        for (const m of bare) if (m !== s && m.y > s.y) expect(Math.abs(m.x - s.x) > 60 || m.y - s.y > 60, `level ${n + 1}`).toBe(true);
+      }
+    }
+  });
+  it('can be finished by trying one sun position after another', () => {
+    for (const n of numbers) {
+      const w = new World(n);
+      for (let t = 0; t < 900 && !w.done; t += DT * 2) w.step(DT * 2, { dir: 0, target: (Math.floor(t / 6) % 17) / 8 - 1 });
+      expect(w.done, `level ${n + 1}`).toBe(true);
+    }
   });
 });
 

@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { isHeld, useInput } from '../system/input';
 import { sfx, type Sfx } from '../system/audio';
-import { STAGE_H, STAGE_W } from '../system/stage';
+import { STAGE_H, STAGE_W, ZOOM } from '../system/stage';
 import { loadValue, saveValue } from '../game/save';
-import { LEVELS } from '../world/levels';
 import { draw, sunAt } from '../world/renderer';
 import { timeOfDay } from '../world/clock';
 import { World, type WorldEvent } from '../world/world';
@@ -24,7 +23,7 @@ const NEXT_AFTER = 3.6; // seconds at home before the next level
 
 const startLevel = (demo: URLSearchParams | null) => {
   const n = demo ? Number(demo.get('nivel') ?? 1) - 1 : loadValue('nivel.v1');
-  return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n % LEVELS.length : 0;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : 0;
 };
 
 export function Play({ demo, paused, scale, onSettings }: Props) {
@@ -67,13 +66,13 @@ export function Play({ demo, paused, scale, onSettings }: Props) {
         }
         if (w.done && (home += dt) > NEXT_AFTER) {
           home = 0;
-          const next = (w.index + 1) % LEVELS.length;
+          const next = w.index + 1;
           world.current = new World(next);
           setLevel(next);
           if (!demo) saveValue('nivel.v1', next);
         }
       }
-      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.setTransform(k / ZOOM, 0, 0, k / ZOOM, 0, 0);
       draw(ctx, world.current!, time);
       const now24 = timeOfDay(world.current!.sun);
       if (clock.current && clock.current.textContent !== now24) clock.current.textContent = now24;

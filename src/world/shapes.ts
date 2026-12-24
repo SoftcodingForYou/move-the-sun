@@ -134,6 +134,19 @@ const tower = (): Part[] => [
   deco('#ffdf8c', arch(0, -58, 10, 19)),
 ];
 
-const PARTS: Record<ThingKind, Part[]> = { arbol: tree(), casa: house(), torre: tower() };
+/** Shades a stopping place where nothing else stands. */
+const mushroom = (): Part[] => [
+  solid('#e9d9bd', [[-12, 0], [-8, -30], [-9, -84], [9, -84], [8, -30], [12, 0], [0, 3]], true),
+  line('#b99f7c', 1.6, [[-3, -8], [-2, -36], [-4, -66]]),
+  deco('#c9b08c', [[-17, -72], [-9, -80], [9, -80], [17, -72], [8, -69], [0, -71], [-8, -69]], true),
+  solid('#8e4a63', [[-50, -88], [-47, -110], [-28, -138], [0, -150], [28, -138], [47, -110], [50, -88], [28, -81], [0, -79], [-28, -81]], true),
+  deco('#ffdf8c', [[-43, -88], [-22, -92], [0, -93], [22, -92], [43, -88], [24, -83], [0, -81], [-24, -83]], true),
+  ...([[-26, -115, 7], [3, -132, 8], [28, -113, 6], [-4, -107, 5]] as const).map(([x, y, r]) => deco('#f3d9cf', round(x, y, r, r * 0.85))),
+];
 
-export const partsOf = (kind: ThingKind) => PARTS[kind];
+/** Everything that can be drawn: what throws shadows by the rules, and the mushroom. */
+export type PictureKind = ThingKind | 'seta';
+
+const PARTS: Record<PictureKind, Part[]> = { seta: mushroom(), arbol: tree(), casa: house(), torre: tower() };
+
+export const partsOf = (kind: PictureKind) => PARTS[kind];

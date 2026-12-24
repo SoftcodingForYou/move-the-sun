@@ -1,4 +1,4 @@
-// The levels: things that throw shadows and shady spots to walk between. Three samples for now.
+// The first levels, made by hand to teach the game; `generate.ts` makes up the rest.
 // `npm test` checks that each can be finished and that no bridge needs a steady hand.
 
 import type { Point, Thing } from './shadow';
@@ -13,41 +13,45 @@ export interface Level {
   spots: Spot[]; // the first is the start, the last is home
 }
 
+/** Spots where nothing stands: a mushroom gives the shade there. Every shadow needs something that throws it. */
+export const bareSpots = ({ spots, things }: Level): Spot[] =>
+  spots.slice(0, -1).filter((s) => !things.some((t) => Math.abs(t.x - s.x) < 30 && Math.abs(t.y - s.y) < 14));
+
 export const LEVELS: Level[] = [
   {
     // one shadow, one way
     sun: 0.5,
-    things: [{ kind: 'arbol', x: 268, y: 312, w: 132, h: 176 }],
+    things: [{ kind: 'arbol', x: 389, y: 350, w: 158, h: 211 }],
     spots: [
-      { x: 268, y: 312 },
-      { x: 471, y: 407 },
+      { x: 389, y: 350 },
+      { x: 632, y: 464 },
     ],
   },
   {
     // first one side, then the other
     sun: 0,
     things: [
-      { kind: 'arbol', x: 230, y: 292, w: 122, h: 162 },
-      { kind: 'casa', x: 428, y: 382, w: 126, h: 162 },
+      { kind: 'arbol', x: 343, y: 326, w: 146, h: 194 },
+      { kind: 'casa', x: 581, y: 434, w: 151, h: 194 },
     ],
     spots: [
-      { x: 230, y: 292 },
-      { x: 428, y: 382 },
-      { x: 230, y: 472 },
+      { x: 343, y: 326 },
+      { x: 581, y: 434 },
+      { x: 343, y: 542 },
     ],
   },
   {
     // a treat on the way: there and back again
     sun: 0,
     things: [
-      { kind: 'torre', x: 380, y: 282, w: 100, h: 180 },
-      { kind: 'arbol', x: 584, y: 378, w: 122, h: 162 },
+      { kind: 'torre', x: 523, y: 314, w: 120, h: 216 },
+      { kind: 'arbol', x: 768, y: 430, w: 146, h: 194 },
     ],
     spots: [
-      { x: 380, y: 282 },
-      { x: 176, y: 378, treat: true },
-      { x: 584, y: 378 },
-      { x: 392, y: 468 },
+      { x: 523, y: 314 },
+      { x: 278, y: 430, treat: true },
+      { x: 768, y: 430 },
+      { x: 538, y: 538 },
     ],
   },
 ];

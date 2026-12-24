@@ -12,7 +12,8 @@ meadow (levels 1-3); the title screen, the sounds and further landscapes are sti
 - Everything in Spanish (castellano).
 - The hero is Copo, a ball of snow with a red scarf on its way home to its igloo.
 - A misty, rather dark blue-grey world that only gets its colours where the sun shines (mood: Hollow Knight,
-  but friendly, and all art original).
+  Badland and Alto's Adventure, but friendly, and all art original). **The ambience counts, not details**: dark
+  shapes against one soft light, mist between the layers, colour in the light and the air.
 - To learn: shadow riddles, counting treats, times of day. The time is shown as 24-hour hh:mm (`world/clock.ts`).
 
 ## How the base does it (can be changed)
@@ -28,6 +29,12 @@ meadow (levels 1-3); the title screen, the sounds and further landscapes are sti
   open inside them to mark the way. How far a shadow reaches sideways depends on the thing's width
   (`tolerance`): where the picture shows a bridge, there has to be one.
 - The still landscape is painted ahead on layers that are repainted in turn, so a wipe by iOS heals itself.
+  Things, the igloo, treats and Copo are painted on small `card`s that both pictures share, and again only when
+  their light changes. The shadows are painted once per frame, the sunbeams small and enlarged.
+- Levels 1-3 are made by hand (`levels.ts`) and teach the game; from 4 on `generate.ts` makes them up when they
+  start, without end. A level comes from its number alone, so it can be played again and problems can be
+  reproduced. Changing the generator changes the levels. `challenge` sets the difficulty.
+- Every shadow needs something that throws it: a spot where no thing stands gets a mushroom (`bareSpots`).
 - The creature walks by itself. It waits in a shady spot; when one shadow covers both its spot and the next
   one on the way home (or to a treat that is still there), it crosses. If the shadow moves away it runs back.
 - The finger can be anywhere on the picture; the sun glides to where it is, sideways.
@@ -35,7 +42,8 @@ meadow (levels 1-3); the title screen, the sounds and further landscapes are sti
   `treat` = something nice on a side path). From a thing at height `h`, a spot can be up to `0.6 × h` px lower
   and about three times as far to the side as it is lower. The tests check that every level can be finished,
   doesn't solve itself, and that every bridge stays open over at least 8 % of the sun's way.
-- The stage is 768×576 as in Vozimón, because levels are laid out by coordinates. On a phone held upright it
+- The stage is 768×576 as in Vozimón; the world on it is `ZOOM` times as large (1056×792) and drawn smaller.
+  Levels are laid out in world coordinates. On a phone held upright it
   is small: see below.
 
 ## Open: ask the client
@@ -90,13 +98,14 @@ worth reading. Read it, copy from it, but don't change it from here.
 - `npm install` · `npm run dev` · `npm run build` · `npm run preview` · `npm test` · `npm run typecheck`
 - `npm run dev:movil` serves https on the home network, to try the game on a phone or tablet: open the
   "Network" address it prints and accept the warning about the self-made certificate.
-- `.github/workflows/deploy.yml` publishes to GitHub Pages on every push to `main`, as in Vozimón (the
-  repository needs Settings → Pages → Source: GitHub Actions once).
+- `.github/workflows/deploy.yml` publishes to GitHub Pages on every push to `main`, as in Vozimón:
+  https://softcodingforyou.github.io/move-the-sun/. A failing test stops the deployment.
 
 ## Architecture (src/)
 
 - `world/` – `shadow.ts` (geometry), `levels.ts`, `world.ts` (the simulation: `World.step(dt, controls)` returns
-  events for sounds), `renderer.ts` (puts the picture together), `scenery.ts` (landscape), `shapes.ts` (things as
+  events for sounds), `generate.ts` (made-up levels and their checks),
+  `renderer.ts` (puts the picture together), `scenery.ts` (landscape), `shapes.ts` (things as
   lists of parts), `paint.ts` (drawing helpers), `copo.ts` (Copo, igloo, treats), `colors.ts`, `clock.ts`.
 - `game/save.ts` – settings and the level reached (`nivel.v1`).
 - `system/` – `keys.ts`, `input.ts`, `audio.ts`, `stage.ts` (fits the stage into the window).

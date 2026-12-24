@@ -3,13 +3,14 @@
 // The creature waits in a shady spot. When a shadow reaches the next spot on its way it walks
 // across; if the shadow moves away meanwhile it runs back. Nobody can lose.
 
-import { LEVELS, type Level } from './levels';
+import { levelAt, stepsTo } from './generate';
+import type { Level } from './levels';
 import { bridge, type Point } from './shadow';
 
 const SUN_SPEED = 2.4; // how fast the sun follows a finger (the whole sky is 2 wide)
 const KEY_SPEED = 0.8; // ...and how fast the arrow keys move it
-const WALK = 85; // px per second
-const RUN = 220;
+const WALK = 110; // px per second
+const RUN = 280;
 
 export type WorldEvent = 'cross' | 'arrive' | 'hot' | 'treat' | 'home';
 
@@ -20,40 +21,19 @@ export interface Controls {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** Steps from every spot to `goal`, over all the bridges some position of the sun can make. */
-export function stepsTo(level: Level, goal: number): number[] {
-  const { spots, things } = level;
-  const linked = (a: number, b: number) => {
-    for (let s = -100; s <= 100; s++) if (bridge(things, s / 100, spots[a], spots[b])) return true;
-    return false;
-  };
-  const steps = spots.map(() => Infinity);
-  steps[goal] = 0;
-  const queue = [goal];
-  while (queue.length) {
-    const at = queue.shift()!;
-    spots.forEach((_, i) => {
-      if (steps[i] === Infinity && linked(at, i)) {
-        steps[i] = steps[at] + 1;
-        queue.push(i);
-      }
-    });
-  }
-  return steps;
-}
-
 export class World {
   readonly level: Level;
   sun: number;
   at = 0; // the spot the creature is on, or left
   walk: { to: number; p: number; back: boolean } | null = null; // on its way (p 0..1)
+  private came: number | null = null; // where it just came from
   taken = new Set<number>(); // treats picked up
   done = false;
   private toHome: number[];
   private toTreat: Map<number, number[]>;
 
   constructor(readonly index: number) {
-    this.level = LEVELS[index % LEVELS.length];
+    this.level = levelAt(index);
     this.sun = this.level.sun;
     this.toHome = stepsTo(this.level, this.home);
     this.toTreat = new Map(this.level.spots.flatMap((s, i) => (s.treat ? [[i, stepsTo(this.level, i)] as [number, number[]]] : [])));
@@ -86,8 +66,10 @@ export class World {
     if (this.done) return events;
 
     const { spots, things } = this.level;
+    // It doesn't turn round at once on the same bridge, or it might go to and fro between a treat and home.
+    if (this.came !== null && !bridge(things, this.sun, spots[this.at], spots[this.came])) this.came = null;
     if (!this.walk) {
-      const to = spots.findIndex((s, i) => i !== this.at && this.wants(i) && bridge(things, this.sun, spots[this.at], s));
+      const to = spots.findIndex((s, i) => i !== this.at && i !== this.came && this.wants(i) && bridge(things, this.sun, spots[this.at], s));
       if (to < 0) return events;
       this.walk = { to, p: 0, back: false };
       events.push('cross');
@@ -101,10 +83,12 @@ export class World {
     w.p += ((w.back ? -RUN : WALK) / length) * dt;
     if (w.p <= 0 && w.back) this.walk = null;
     else if (w.p >= 1) {
+      this.came = this.at;
       this.at = w.to;
       this.walk = null;
       if (spots[this.at].treat && !this.taken.has(this.at)) {
         this.taken.add(this.at);
+        this.came = null;
         events.push('treat');
       }
       if (this.at === this.home) {

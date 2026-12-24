@@ -3,8 +3,10 @@
 Un juego en castellano para peques de unos 5 años: Copo, una bolita de nieve, solo puede caminar por la
 sombra. Arrastra el sol y las sombras de los árboles y las casas se estiran hasta formar puentes.
 
-> **Estado:** en desarrollo. Las reglas funcionan y el prado ya tiene su aspecto definitivo; faltan más paisajes,
-> niveles y sonidos.
+**▶️ [Jugar en el navegador](https://softcodingforyou.github.io/move-the-sun/)** (ordenador, tableta o teléfono, sin instalar nada)
+
+> **Estado:** en desarrollo. Las reglas funcionan y el prado ya tiene su aspecto definitivo; los niveles no se
+> acaban nunca: a partir del cuarto, el juego los inventa. Faltan más paisajes y sonidos.
 
 ## 🎮 Cómo jugar
 

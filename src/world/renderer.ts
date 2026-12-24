@@ -4,22 +4,23 @@
 // A shadow is the thing's own outline laid on the ground, so it always fits. Night flowers open inside
 // shadows: the way is marked by lights, not only by being darker.
 
-import { STAGE_H, STAGE_W } from '../system/stage';
-import { GREY, LIT, alpha, dice, type Ink } from './colors';
+import { WORLD_H, WORLD_W, ZOOM } from '../system/stage';
+import { GREY, LIT, alpha, dice, mix, type Ink } from './colors';
 import { paintCopo, paintIgloo, paintTreat } from './copo';
-import { blob, glow, outlineOf, paintThing } from './paint';
-import { HORIZON, distance, front, ground, lightColor, paintSun, sky } from './scenery';
+import { blob, glow, haze, outlineOf, paintThing, type Picture } from './paint';
+import { HORIZON, distance, drift, front, ground, lightColor, near, paintSun, sky } from './scenery';
 import { DROP, SLIDE } from './shadow';
+import { bareSpots } from './levels';
 import type { World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
-const SUN_REACH = 320; // px from the middle of the sky to where the sun can go
+const SUN_REACH = 440; // px from the middle of the sky to where the sun can go
 
 /** Where the sun is drawn. */
-export const sunOnStage = (sun: number) => ({ x: STAGE_W / 2 + sun * SUN_REACH, y: 150 - 82 * Math.cos((sun * Math.PI) / 2) });
+export const sunOnStage = (sun: number) => ({ x: WORLD_W / 2 + sun * SUN_REACH, y: 208 - 98 * Math.cos((sun * Math.PI) / 2) });
 /** The sun position (-1..1) for a finger at stage x. */
-export const sunAt = (x: number) => Math.max(-1, Math.min(1, (x - STAGE_W / 2) / SUN_REACH));
+export const sunAt = (x: number) => Math.max(-1, Math.min(1, (x * ZOOM - WORLD_W / 2) / SUN_REACH));
 
 interface Flower {
   x: number;
@@ -42,10 +43,10 @@ function looksOf(world: World, time: number): Looks {
   if (!l) {
     const d = dice(world.index + 41);
     const flowers: Flower[] = [];
-    for (let y = HORIZON + 22; y < STAGE_H - 30; y += 15) {
-      for (let x = 12; x < STAGE_W; x += 25) {
-        const f = { x: x + d() * 20 - 10, y: y + d() * 11 - 5, size: (0.75 + d() * 0.5) * (0.7 + (y - HORIZON) / 500), open: 0, shady: false };
-        if (!world.level.spots.some((s) => Math.hypot(s.x - f.x, (s.y - f.y) * 1.8) < 22)) flowers.push(f);
+    for (let y = HORIZON + 22; y < WORLD_H - 70; y += 19) {
+      for (let x = 12; x < WORLD_W; x += 32) {
+        const f = { x: x + d() * 26 - 13, y: y + d() * 14 - 7, size: (0.75 + d() * 0.5) * (0.7 + (y - HORIZON) / 560) * 1.2, open: 0, shady: false };
+        if (!world.level.spots.some((s) => Math.hypot(s.x - f.x, (s.y - f.y) * 1.8) < 26)) flowers.push(f);
       }
     }
     looks.set(world, (l = { flowers, bloom: 0, last: time }));
@@ -59,7 +60,7 @@ function shadowsOf({ level, sun }: World): Path2D {
   for (const t of level.things) all.addPath(outlineOf(t), new DOMMatrix([1, 0, sun * SLIDE, -DROP, t.x, t.y]));
   for (const p of level.spots) {
     const shade = new Path2D();
-    shade.ellipse(p.x, p.y, 44, 21, 0, 0, Math.PI * 2, true); // (the shadows are mirrored: anticlockwise)
+    shade.ellipse(p.x, p.y, 54, 26, 0, 0, Math.PI * 2, true); // (the shadows are mirrored: anticlockwise)
     all.addPath(shade);
   }
   return all;
@@ -67,7 +68,7 @@ function shadowsOf({ level, sun }: World): Path2D {
 
 /** Is it dark here? Looks the point up on the thing itself: which part of it throws its shadow here? */
 function shady(ctx: Ctx, { level, sun }: World, f: Flower): boolean {
-  if (level.spots.some((s) => ((s.x - f.x) / 42) ** 2 + ((s.y - f.y) / 19) ** 2 < 1)) return true;
+  if (level.spots.some((s) => ((s.x - f.x) / 52) ** 2 + ((s.y - f.y) / 24) ** 2 < 1)) return true;
   return level.things.some((t) => {
     const up = (f.y - t.y) / DROP;
     const x = f.x - t.x + sun * SLIDE * up;
@@ -116,7 +117,7 @@ interface Layer {
   frame: number;
 }
 const layer = (): Layer => ({ ctx: null, key: '', frame: 0 });
-const layers = { grey: layer(), lit: layer(), front: layer(), sunlit: layer() };
+const layers = { grey: layer(), lit: layer(), near: layer(), front: layer(), sunlit: layer(), shade: layer() };
 let frames = 0;
 
 /** The layer's canvas, as large as the game's. */
@@ -135,7 +136,7 @@ function canvasOf(l: Layer, like: Ctx): Ctx {
 function refresh(l: Layer, like: Ctx, key: string, every: number, paint: (ctx: Ctx) => void) {
   const c = canvasOf(l, like);
   if (l.key === key && frames - l.frame < every) return;
-  c.clearRect(0, 0, STAGE_W, STAGE_H);
+  c.clearRect(0, 0, WORLD_W, WORLD_H);
   paint(c);
   l.key = key;
   l.frame = frames;
@@ -148,71 +149,171 @@ function stamp(ctx: Ctx, l: Layer) {
   ctx.restore();
 }
 
-function scene(ctx: Ctx, world: World, time: number, ink: Ink, shadows: Path2D, look: Looks) {
+function larger(ctx: Ctx, k: number, paint: () => void) {
+  ctx.save();
+  ctx.scale(k, k);
+  paint();
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- cards
+// Things, the igloo, treats and Copo are painted on small canvases ("cards") that both pictures use, and
+// again only when they look different. Like the layers, cards are painted anew now and then in any case.
+
+interface Card {
+  ctx: Ctx;
+  look: string;
+  frame: number;
+}
+const cards = new Map<string, Card>();
+let repaints = 0; // things painted anew in this frame
+
+/** Shows a card with its origin at `x`, `y`. `box`: how far it reaches to each side, up and down. */
+function card(ctx: Ctx, name: string, look: string, every: number, x: number, y: number, [side, up, down]: [number, number, number], paint: (ctx: Ctx) => void, waits = false) {
+  const k = ctx.canvas.width / WORLD_W;
+  const full = `${look} ${k}`;
+  let c = cards.get(name);
+  // A thing whose light has changed a little can wait for its turn: never many in one frame.
+  if (!c || !c.look.endsWith(` ${k}`) || (c.frame !== frames && (c.look !== full || frames - c.frame >= every) && !(waits && repaints >= 2))) {
+    c ??= { ctx: document.createElement('canvas').getContext('2d')!, look: '', frame: 0 };
+    cards.set(name, c);
+    const [width, height] = [Math.ceil(2 * side * k), Math.ceil((up + down) * k)];
+    if (c.ctx.canvas.width !== width || c.ctx.canvas.height !== height) Object.assign(c.ctx.canvas, { width, height });
+    c.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    c.ctx.clearRect(0, 0, width, height);
+    c.ctx.setTransform(k, 0, 0, k, side * k, up * k);
+    paint(c.ctx);
+    c.look = full;
+    c.frame = frames;
+    if (waits) repaints++;
+  }
+  ctx.drawImage(c.ctx.canvas, x - side, y - up, c.ctx.canvas.width / k, c.ctx.canvas.height / k);
+}
+
+/** A thing with its foot at 0,0. Its light follows the sun in small steps. */
+function thingCard(ctx: Ctx, name: string, t: Picture & { x: number }, ink: Ink, sun: number) {
+  const step = Math.round(sun * 12) / 12;
+  const side = Math.max(-1, Math.min(1, (sunOnStage(step).x - t.x) / 220));
+  const rim = ink(lightColor(step), '#8db4be');
+  const lit = ink === LIT;
+  card(ctx, `${name} ${lit}`, `${side} ${lit ? step : ''}`, 240, 0, 0, [t.w * 0.62 + 6, t.h + 6, 8], (c) => paintThing(c, t, ink, side, rim), true);
+}
+
+/** Cards of earlier levels are thrown away. */
+function forget(world: World) {
+  for (const [name, c] of cards) {
+    if (!/^\d/.test(name) || name.startsWith(`${world.index} `)) continue;
+    c.ctx.canvas.width = c.ctx.canvas.height = 0; // iOS frees the memory at once
+    cards.delete(name);
+  }
+}
+
+function scene(ctx: Ctx, world: World, time: number, ink: Ink) {
   const { level, sun } = world;
   const at = sunOnStage(sun);
   const c = world.creature;
-  sky(ctx, ink, sun, time);
+  sky(ctx, ink, sun, at.x);
   if (ink === LIT) paintSun(ctx, at.x, at.y, sun, time, c);
   stamp(ctx, ink === LIT ? layers.lit : layers.grey);
 
-  // A little wider than the outline when the sun is low, so that a bridge always looks safe to walk on.
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = ink('rgba(196, 236, 224, 0.3)', 'rgba(150, 214, 230, 0.42)');
-  ctx.lineWidth = margin(sun) + 4;
-  ctx.stroke(shadows);
-  ctx.fillStyle = ctx.strokeStyle = ink('#1b2a58', '#0b1c2f');
-  ctx.lineWidth = margin(sun);
-  ctx.fill(shadows);
-  ctx.stroke(shadows);
-  for (const f of look.flowers) if (f.open > 0.05) nightFlower(ctx, f, time);
+  stamp(ctx, layers.shade);
 
   // Things, home, treats and Copo, from back to front
-  const rim = ink(lightColor(sun), '#8db4be');
-  const items: { y: number; paint: () => void }[] = level.things.map((t) => ({
+  const items: { y: number; paint: () => void }[] = level.things.map((t, i) => ({
     y: t.y,
     paint: () => {
       ctx.save();
       ctx.translate(t.x, t.y);
-      ctx.transform(1, 0, t.kind === 'arbol' ? Math.sin(time * 1.1 + t.x) * 0.012 : 0, 1, 0, 0);
-      paintThing(ctx, t, ink, Math.max(-1, Math.min(1, (at.x - t.x) / 160)), rim);
+      if (t.kind === 'arbol') ctx.transform(1, 0, Math.sin(time * 1.1 + t.x) * 0.012, 1, 0, 0);
+      thingCard(ctx, `${world.index} thing ${i}`, t, ink, sun);
       ctx.restore();
     },
   }));
+  bareSpots(level).forEach((p, i) => {
+    items.push({
+      y: p.y - 6,
+      paint: () => {
+        ctx.save();
+        ctx.translate(p.x, p.y - 9);
+        thingCard(ctx, `${world.index} mushroom ${i}`, { kind: 'seta', x: p.x, w: 114, h: 112 }, ink, sun);
+        ctx.restore();
+      },
+    });
+  });
   level.spots.forEach((p, i) => {
-    if (i === world.home) items.push({ y: p.y - 40, paint: () => paintIgloo(ctx, p.x, p.y - 13, time, world.done) });
-    else if (p.treat && !world.taken.has(i)) items.push({ y: p.y, paint: () => paintTreat(ctx, p.x, p.y, time) });
+    if (i === world.home) items.push({ y: p.y - 40, paint: () => card(ctx, 'igloo', `${world.done}`, 3, p.x, p.y - 16, [176, 196, 180], (c) => larger(c, 1.15, () => paintIgloo(c, 0, 0, time, world.done))) });
+    else if (p.treat && !world.taken.has(i)) items.push({ y: p.y, paint: () => card(ctx, 'treat', '', 3, p.x, p.y, [64, 104, 32], (c) => larger(c, 1.25, () => paintTreat(c, 0, 0, time))) });
   });
   const w = world.walk;
   const dir = w ? Math.sign(level.spots[w.to].x - level.spots[world.at].x) * (w.back ? -1 : 1) || 1 : Math.max(-1, Math.min(1, (at.x - c.x) / 200));
   items.push({
     y: c.y + 8,
-    paint: () => paintCopo(ctx, c.x, c.y + 8, { time, walking: !!w, hot: !!w?.back, happy: world.done, dir }),
+    paint: () => card(ctx, 'copo', '', 1, c.x, c.y + 9, [62, 108, 14], (x) => larger(x, 1.22, () => paintCopo(x, 0, 0, { time, walking: !!w, hot: !!w?.back, happy: world.done, dir }))),
   });
   items.sort((a, b) => a.y - b.y).forEach((i) => i.paint());
 }
 
-/** Soft beams from the sun over everything. */
-function beams(ctx: Ctx, sun: number, time: number) {
+const BEAMS = 4; // times smaller
+let small: Ctx | null = null;
+
+/** Soft beams from the sun over everything: painted small and enlarged, which also makes them softer. */
+function beams(screen: Ctx, sun: number, time: number) {
   const s = sunOnStage(sun);
+  if (!small) {
+    small = document.createElement('canvas').getContext('2d')!;
+    Object.assign(small.canvas, { width: WORLD_W / BEAMS, height: WORLD_H / BEAMS });
+  }
+  const ctx = small;
+  ctx.clearRect(0, 0, WORLD_W, WORLD_H);
   ctx.save();
-  ctx.globalCompositeOperation = 'screen';
+  ctx.scale(1 / BEAMS, 1 / BEAMS);
   ctx.translate(s.x, s.y);
-  const g = ctx.createRadialGradient(0, 0, 60, 0, 0, 460);
-  g.addColorStop(0, alpha(lightColor(sun), 0.26));
+  const g = ctx.createRadialGradient(0, 0, 70, 0, 0, 760);
+  g.addColorStop(0, alpha(lightColor(sun), 0));
+  g.addColorStop(0.12, alpha(lightColor(sun), 0.23));
   g.addColorStop(1, alpha(lightColor(sun), 0));
   ctx.fillStyle = g;
-  for (let i = 0; i < 6; i++) {
-    const a = Math.PI / 2 + sun * 0.5 + (i - 2.5) * 0.36 + Math.sin(time * 0.25 + i * 2) * 0.05;
-    const w = 0.05 + (i % 3) * 0.022;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a - w) * 62, Math.sin(a - w) * 62);
-    ctx.lineTo(Math.cos(a - w) * 480, Math.sin(a - w) * 480);
-    ctx.lineTo(Math.cos(a + w) * 480, Math.sin(a + w) * 480);
-    ctx.lineTo(Math.cos(a + w) * 62, Math.sin(a + w) * 62);
-    ctx.fill();
+  // Each beam is two beams, one inside the other, so its edges are soft.
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI / 2 + sun * 0.55 + (i - 3) * 0.3 + Math.sin(time * 0.17 + i * 2) * 0.07;
+    const w = (0.05 + (i % 3) * 0.03) * (1 + 0.25 * Math.sin(time * 0.3 + i * 3));
+    for (const n of [1, 0.5]) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a - w * n) * 760, Math.sin(a - w * n) * 760);
+      ctx.lineTo(Math.cos(a + w * n) * 760, Math.sin(a + w * n) * 760);
+      ctx.fill();
+    }
   }
   ctx.restore();
+  screen.save();
+  screen.globalCompositeOperation = 'screen';
+  screen.drawImage(ctx.canvas, 0, 0, WORLD_W, WORLD_H);
+  screen.restore();
+}
+
+/** Where the sunlight falls: `at(0..1)` gives the colour for how sunny it is. */
+function sunshine(ctx: Ctx, sun: number, bloom: number, at: (sunny: number) => string): CanvasGradient {
+  const s = sunOnStage(sun);
+  const g = ctx.createRadialGradient(s.x, s.y + 70, 0, s.x, s.y + 70, 540 + 1200 * bloom ** 2);
+  for (const [stop, sunny] of [[0, 1], [0.35, 0.92], [0.7, 0.4], [1, 0]]) g.addColorStop(stop, at(sunny));
+  return g;
+}
+
+/** The shadows with their flowers: painted once, with the colours of mist and sunlight already mixed. */
+function paintShadows(ctx: Ctx, world: World, time: number, shadows: Path2D, look: Looks) {
+  const { sun } = world;
+  ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(166, 222, 230, 0.4)';
+  // A little wider than the outline when the sun is low, so that a bridge always looks safe to walk on.
+  ctx.lineWidth = margin(sun) + 4;
+  ctx.stroke(shadows);
+  ctx.fillStyle = ctx.strokeStyle = sunshine(ctx, sun, look.bloom, (sunny) => mix('#0b1c2f', '#1b2a56', sunny));
+  ctx.lineWidth = margin(sun);
+  ctx.fill(shadows);
+  ctx.stroke(shadows);
+  for (const f of look.flowers) if (f.open > 0.05) nightFlower(ctx, f, time);
 }
 
 export function draw(ctx: Ctx, world: World, time: number) {
@@ -223,16 +324,19 @@ export function draw(ctx: Ctx, world: World, time: number) {
   if (world.done) look.bloom = Math.min(1, look.bloom + dt / 1.6);
 
   frames++;
+  repaints = 0;
+  forget(world);
   const place = `${world.index}`;
   refresh(layers.grey, ctx, place, 97, (c) => landscape(c, world, GREY));
   refresh(layers.lit, ctx, place, 113, (c) => landscape(c, world, LIT));
-  refresh(layers.front, ctx, '', look.bloom > 0 && look.bloom < 1 ? 1 : 4, (c) => {
-    front(c, time, look.bloom);
-    const edge = c.createRadialGradient(STAGE_W / 2, 250, 300, STAGE_W / 2, 270, 520);
-    edge.addColorStop(0, 'rgba(4, 14, 24, 0)');
-    edge.addColorStop(1, `rgba(4, 14, 24, ${0.6 - 0.3 * look.bloom})`);
+  refresh(layers.near, ctx, 'near', 131, near);
+  refresh(layers.front, ctx, 'front', look.bloom > 0 && look.bloom < 1 ? 1 : 4, (c) => {
+    const edge = c.createRadialGradient(WORLD_W / 2, 360, 330, WORLD_W / 2, 380, 760);
+    edge.addColorStop(0, 'rgba(3, 11, 19, 0)');
+    edge.addColorStop(1, `rgba(3, 11, 19, ${0.78 - 0.4 * look.bloom})`);
     c.fillStyle = edge;
-    c.fillRect(0, 0, STAGE_W, STAGE_H);
+    c.fillRect(0, 0, WORLD_W, WORLD_H);
+    front(c, time, look.bloom);
   });
 
   const shadows = shadowsOf(world);
@@ -241,43 +345,42 @@ export function draw(ctx: Ctx, world: World, time: number) {
     f.open = Math.max(0, Math.min(1, f.open + (f.shady ? dt * 3.5 : -dt * 6)));
   });
 
-  scene(ctx, world, time, GREY, shadows, look);
+  paintShadows(canvasOf(layers.shade, ctx), world, time, shadows, look);
+
+  scene(ctx, world, time, GREY);
 
   // The picture in full colour, cut out where the sunlight falls
   const sunlit = canvasOf(layers.sunlit, ctx);
   sunlit.globalCompositeOperation = 'source-over';
-  scene(sunlit, world, time, LIT, shadows, look);
-  const s = sunOnStage(sun);
-  const reach = 400 + 900 * look.bloom ** 2;
-  const pool = sunlit.createRadialGradient(s.x, s.y + 60, 0, s.x, s.y + 60, reach);
-  pool.addColorStop(0, 'rgba(0, 0, 0, 1)');
-  pool.addColorStop(0.45, 'rgba(0, 0, 0, 0.95)');
-  pool.addColorStop(0.75, 'rgba(0, 0, 0, 0.45)');
-  pool.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  scene(sunlit, world, time, LIT);
   sunlit.globalCompositeOperation = 'destination-in';
-  sunlit.fillStyle = pool;
-  sunlit.fillRect(0, 0, STAGE_W, STAGE_H);
+  sunlit.fillStyle = sunshine(sunlit, sun, look.bloom, (sunny) => `rgba(0, 0, 0, ${sunny})`);
+  sunlit.fillRect(0, 0, WORLD_W, WORLD_H);
   stamp(ctx, layers.sunlit);
 
+  drift(ctx, sun, time);
   beams(ctx, sun, time);
   motes(ctx, time);
+  stamp(ctx, layers.near);
   stamp(ctx, layers.front);
   if (world.done) flakes(ctx, time, look.bloom);
 }
 
 function landscape(ctx: Ctx, world: World, ink: Ink) {
-  distance(ctx, ink, 0);
+  distance(ctx, ink);
   ground(ctx, ink, world.level.spots);
 }
 
-/** Seeds and dust floating in the light. */
+/** Seeds floating in the light, and a few fireflies. */
 function motes(ctx: Ctx, time: number) {
   const d = dice(77);
-  for (let i = 0; i < 26; i++) {
-    const [px, py, v] = [d() * STAGE_W, d() * 430, 3 + d() * 7];
-    const x = (px + time * v) % STAGE_W;
-    const y = 60 + ((py - time * v * 0.5 + 4300) % 430) + Math.sin(time + i) * 6;
-    blob(ctx, `rgba(255, 252, 226, ${0.3 + 0.3 * Math.sin(time * 1.3 + i * 2)})`, x, y, 0.9 + d() * 1.3);
+  for (let i = 0; i < 38; i++) {
+    const [px, py, v, r] = [d() * WORLD_W, d() * 620, 3 + d() * 8, 1 + d() * 1.6];
+    const x = (px + time * v) % WORLD_W;
+    const y = 80 + ((((py - time * v * 0.5) % 620) + 620) % 620) + Math.sin(time * 0.8 + i) * 9;
+    const shine = 0.45 + 0.4 * Math.sin(time * 1.1 + i * 2);
+    if (i % 4 === 0) haze(ctx, '#ffe9a8', x, y, 18, 18, shine);
+    blob(ctx, `rgba(255, 248, 214, ${shine})`, x, y, r);
   }
 }
 
@@ -286,9 +389,9 @@ function flakes(ctx: Ctx, time: number, strength: number) {
   const d = dice(99);
   const colors = ['#ffffff', '#ffe27a', '#ffb3cf', '#a6ecff'];
   for (let i = 0; i < 46; i++) {
-    const [x, y, v] = [d() * STAGE_W, d() * STAGE_H, 50 + d() * 60];
+    const [x, y, v] = [d() * WORLD_W, d() * WORLD_H, 50 + d() * 60];
     const c = colors[i % 4];
-    const [fx, fy] = [x + Math.sin(time * 2 + i) * 14, (y + time * v) % STAGE_H];
+    const [fx, fy] = [x + Math.sin(time * 2 + i) * 14, (y + time * v) % WORLD_H];
     if (i % 5 === 0) glow(ctx, c, fx, fy, 13, 0.5 * strength);
     blob(ctx, alpha(c, 0.9 * strength), fx, fy, 2 + d() * 2.6);
   }

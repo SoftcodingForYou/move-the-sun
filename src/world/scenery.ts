@@ -1,25 +1,27 @@
-// The landscape around the level: sky and sun, misty layers, the ground, and dark plants in front.
-// Every function draws with an `Ink`, once for the mist and once for the sunlight.
+// The landscape around the level. The mood comes from the air, not from details: one soft light, dark shapes
+// in front of it, and mist between the layers that makes them paler the further away they are.
+// Most functions draw with an `Ink`, once for the mist and once for the sunlight.
 
-import { STAGE_H, STAGE_W } from '../system/stage';
-import { GREY, alpha, byTime, dice, type Ink } from './colors';
-import { blob, dandelion, fern, glow, leafFan, shape } from './paint';
+import { WORLD_H as H, WORLD_W as W } from '../system/stage';
+import { GREY, alpha, byTime, dice, mix, type Ink } from './colors';
+import { blob, blurred, dandelion, fern, glow, haze, leafFan, limb, shape } from './paint';
 import type { Point } from './shadow';
 import type { Pt } from './shapes';
 
 type Ctx = CanvasRenderingContext2D;
 
-export const HORIZON = 205;
+export const HORIZON = 258;
+const NIGHT = '#050f18';
 
-/** The colour of the sunlight now. */
-export const lightColor = (sun: number) => byTime(sun, '#ffc4c0', '#fff4c8', '#ffb861');
+/** The colour of the sunlight now: rose in the morning, pale gold at noon, amber in the evening. */
+export const lightColor = (sun: number) => byTime(sun, '#ffbfae', '#ffeec2', '#ffa552');
 
-function hills(ctx: Ctx, color: string, base: number, height: number, seed: number, bottom = HORIZON + 14) {
+function hills(ctx: Ctx, color: string, base: number, height: number, seed: number) {
   const d = dice(seed);
   const pts: Pt[] = [];
-  for (let x = -60; x <= STAGE_W + 60; x += 74) pts.push([x, base - height * (0.25 + 0.75 * d())]);
+  for (let x = -60; x <= W + 60; x += 118) pts.push([x, base - height * (0.2 + 0.8 * d())]);
   ctx.fillStyle = color;
-  ctx.fill(shape([[-140, bottom], ...pts, [STAGE_W + 140, bottom]]));
+  ctx.fill(shape([[-190, HORIZON + 24], ...pts, [W + 190, HORIZON + 24]]));
 }
 
 function mistBand(ctx: Ctx, color: string, y: number, h: number, strength: number) {
@@ -28,167 +30,194 @@ function mistBand(ctx: Ctx, color: string, y: number, h: number, strength: numbe
   g.addColorStop(0.5, alpha(color, strength));
   g.addColorStop(1, alpha(color, 0));
   ctx.fillStyle = g;
-  ctx.fillRect(0, y - h, STAGE_W, 2 * h);
+  ctx.fillRect(0, y - h, W, 2 * h);
 }
 
-export function sky(ctx: Ctx, ink: Ink, sun: number, time: number) {
+export function sky(ctx: Ctx, ink: Ink, sun: number, x: number) {
   const g = ctx.createLinearGradient(0, 0, 0, HORIZON);
-  g.addColorStop(0, ink(byTime(sun, '#7086c4', '#479fd2', '#54549c'), '#102733'));
-  g.addColorStop(0.55, ink(byTime(sun, '#f0b3c6', '#a5dcf0', '#ee9a86'), '#2d5362'));
-  g.addColorStop(1, ink(byTime(sun, '#ffe0c4', '#eef8e6', '#ffd37e'), '#6b949f'));
+  g.addColorStop(0, ink(byTime(sun, '#5a6cb8', '#2f93c0', '#5a3a8e'), '#0b1f2b'));
+  g.addColorStop(0.5, ink(byTime(sun, '#e08fae', '#86d0d4', '#e0606a'), '#1f4353'));
+  g.addColorStop(1, ink(byTime(sun, '#ffc79c', '#f6f3c4', '#ffb04e'), '#527f8c'));
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, STAGE_W, HORIZON + 20);
-  glow(ctx, '#e2f1ee', STAGE_W / 2, HORIZON, 330, ink === GREY ? 0.2 : 0.3);
-  // Long thin clouds
-  const d = dice(5);
-  for (let i = 0; i < 9; i++) {
-    const w = 60 + d() * 90;
-    const x = ((d() * 900 + time * (2 + d() * 3)) % (STAGE_W + 300)) - 150;
-    blob(ctx, alpha(ink('#ffffff', '#86aab4'), 0.13 + d() * 0.14), x, 28 + d() * 115, w, 4 + d() * 6);
-  }
+  ctx.fillRect(0, 0, W, HORIZON + 30);
+  if (ink === GREY) haze(ctx, '#a9ccd2', W / 2, HORIZON, 520, 190, 0.35);
+  else haze(ctx, lightColor(sun), x, HORIZON - 30, 620, 230, 0.6);
 }
 
-/** The sun, with a friendly face that looks at `to`. */
+/** The sun: a soft ball of light with a calm face that looks at `to`. */
 export function paintSun(ctx: Ctx, x: number, y: number, sun: number, time: number, to: Point) {
   const warm = lightColor(sun);
-  glow(ctx, warm, x, y, 190, 0.85);
+  const breath = 1 + Math.sin(time * 0.9) * 0.025;
+  glow(ctx, warm, x, y, 330 * breath, 0.7);
+  glow(ctx, '#fff6dc', x, y, 125 * breath, 0.85);
   ctx.save();
   ctx.translate(x, y);
-  for (const [n, r, color, speed] of [[12, 58, '#ffc64a', 0.12], [12, 51, '#ffe08a', -0.09]] as const) {
-    ctx.save();
-    ctx.rotate(time * speed);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const l = r + Math.sin(time * 2 + i * 2) * 2.5;
-      ctx.moveTo(Math.cos(a - 0.2) * 37, Math.sin(a - 0.2) * 37);
-      ctx.quadraticCurveTo(Math.cos(a - 0.06) * 46, Math.sin(a - 0.06) * 46, Math.cos(a + 0.05) * l, Math.sin(a + 0.05) * l);
-      ctx.quadraticCurveTo(Math.cos(a + 0.12) * 46, Math.sin(a + 0.12) * 46, Math.cos(a + 0.2) * 37, Math.sin(a + 0.2) * 37);
-    }
-    ctx.fill();
-    ctx.restore();
-  }
-  const g = ctx.createRadialGradient(-10, -14, 4, 0, 0, 40);
-  g.addColorStop(0, '#fff6c4');
-  g.addColorStop(0.6, '#ffd65c');
-  g.addColorStop(1, '#ffab3d');
-  blob(ctx, g, 0, 0, 39);
+  for (const [r, a] of [[76, 0.13], [64, 0.2]] as const) blob(ctx, alpha('#fff3cf', a), 0, 0, r * breath);
+  const g = ctx.createRadialGradient(-10, -14, 4, 0, 0, 54);
+  g.addColorStop(0, '#fffdf0');
+  g.addColorStop(0.65, mix('#ffefb8', warm, 0.25));
+  g.addColorStop(1, mix('#ffd98a', warm, 0.6));
+  blob(ctx, g, 0, 0, 52);
   const a = Math.atan2(to.y - y, to.x - x);
-  const [lx, ly] = [Math.cos(a) * 3.5, Math.sin(a) * 3];
-  const blink = time % 4.7 < 0.14 ? 0.12 : 1;
+  const [lx, ly] = [Math.cos(a) * 6, Math.sin(a) * 6];
+  const face = '#a5643f';
+  const blink = time % 5.3 < 0.16 ? 0.12 : 1;
   for (const s of [-1, 1]) {
-    blob(ctx, 'rgba(255, 126, 88, 0.45)', s * 22 + lx * 0.5, 9 + ly * 0.5, 7, 4.5);
-    blob(ctx, '#5b3322', s * 13 + lx, -3 + ly, 4.2, 5.6 * blink);
-    if (blink === 1) blob(ctx, '#fffdf0', s * 13 + lx - 1.3, -5.2 + ly, 1.6);
+    haze(ctx, '#ff9d78', s * 27 + lx, 11 + ly, 13, 9, 0.6);
+    blob(ctx, face, s * 15 + lx, -2 + ly, 3.7, 5.2 * blink);
   }
-  ctx.strokeStyle = '#5b3322';
+  ctx.strokeStyle = face;
   ctx.lineWidth = 2.8;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(lx * 0.7, 6 + ly * 0.6, 8, 0.35, Math.PI - 0.35);
+  ctx.arc(lx, 8 + ly, 8, 0.45, Math.PI - 0.45);
   ctx.stroke();
   ctx.restore();
 }
 
+/** A giant old tree whose crown is out of sight. `dir`: where its big branch reaches. */
+function giant(ctx: Ctx, x: number, foot: number, w: number, dir: number, color: string, seed: number) {
+  const d = dice(seed);
+  const bend = (d() - 0.5) * w * 0.7;
+  limb(ctx, [[x, foot + 12], [x - bend * 0.3, foot - 60], [x + bend, foot * 0.45], [x + bend * 0.4, -30]], w, w * 0.62, color);
+  for (const s of [-1, 1]) {
+    limb(ctx, [[x + s * w * 0.12, foot - w * 1.3], [x + s * w * 0.42, foot - w * 0.34], [x + s * w * (0.95 + d() * 0.3), foot + 8]], w * 0.5, w * 0.1, color);
+  }
+  const y = foot * (0.3 + d() * 0.14);
+  limb(ctx, [[x + bend * 0.7, y + w * 0.6], [x + dir * w * 0.9, y - w * 0.25], [x + dir * w * 1.9, y - w * 0.95], [x + dir * w * 3.2, -24]], w * 0.42, w * 0.16, color);
+  limb(ctx, [[x + dir * w * 1.1, y - w * 0.32], [x + dir * w * 1.9, y - w * 0.2], [x + dir * w * 2.5, y - w * 0.42]], w * 0.16, 1.5, color);
+}
+
 /** Everything between the sky and the ground. */
-export function distance(ctx: Ctx, ink: Ink, time: number) {
-  const fog = ink('#fdf6da', '#6f98a3');
-  hills(ctx, ink('#9cc4c4', '#4d7683'), HORIZON, 78, 3);
-  mistBand(ctx, fog, HORIZON - 14, 34, 0.55);
-  hills(ctx, ink('#86bd8c', '#3a6170'), HORIZON, 48, 11);
-  // Round trees far away
+export function distance(ctx: Ctx, ink: Ink) {
+  const fog = ink('#f3dfb4', '#6d98a4');
+  hills(ctx, ink('#b4bf96', '#456f7d'), HORIZON, 120, 3);
+  mistBand(ctx, fog, HORIZON - 30, 60, 0.5);
+  hills(ctx, ink('#86b07a', '#33596a'), HORIZON, 70, 11);
+  // Trees far away: only shapes in the mist
   const d = dice(21);
-  for (let i = 0; i < 15; i++) {
-    const x = d() * STAGE_W;
-    const r = 9 + d() * 10;
-    ctx.fillStyle = ink('#5f9f76', '#2a4e5d');
-    ctx.fillRect(x - 1.5, HORIZON - 16, 3, 20);
-    blob(ctx, ink('#5f9f76', '#2a4e5d'), x, HORIZON - 14 - r * 0.6, r, r * 1.15);
-    blob(ctx, ink('#79b683', '#375e6d'), x - r * 0.25, HORIZON - 17 - r * 0.8, r * 0.55, r * 0.6);
+  const wood = ink('#6d9c70', '#2c5061');
+  for (let i = 0; i < 26; i++) {
+    const x = d() * W;
+    const r = 11 + d() * 17;
+    ctx.fillStyle = wood;
+    ctx.fillRect(x - 1.5, HORIZON - 16, 3, 24);
+    if (i % 3) blob(ctx, wood, x, HORIZON - 12 - r * 0.7, r * 0.85, r * 1.1);
+    else {
+      ctx.beginPath();
+      ctx.moveTo(x, HORIZON - 16 - r * 3);
+      ctx.quadraticCurveTo(x + r * 0.2, HORIZON - 20, x + r * 0.8, HORIZON + 4);
+      ctx.lineTo(x - r * 0.8, HORIZON + 4);
+      ctx.quadraticCurveTo(x - r * 0.2, HORIZON - 20, x, HORIZON - 16 - r * 3);
+      ctx.fill();
+    }
   }
-  mistBand(ctx, fog, HORIZON - 2, 26, 0.6);
-  // A hedge of big leaves and curled ferns where the meadow begins
+  for (const [x, w, dir, seed] of [[270, 19, 1, 5], [806, 21, -1, 9], [690, 12, 1, 14]]) giant(ctx, x, HORIZON + 8, w, dir, ink('#8ba58c', '#3a6271'), seed);
+  mistBand(ctx, fog, HORIZON - 10, 62, 0.62);
+  for (const [x, w, dir, seed] of [[112, 62, 1, 2], [952, 70, -1, 6]]) giant(ctx, x, HORIZON + 22, w, dir, ink('#3f5f54', '#173747'), seed);
+  // Undergrowth where the clearing begins
   const e = dice(8);
-  for (let i = 0; i < 17; i++) {
-    const x = i * 49 + e() * 26 - 12;
-    const s = Math.sin(time * 0.8 + i) * 2;
-    if (i % 3 === 1) fern(ctx, x, HORIZON + 16, 46 + e() * 28, e() < 0.5 ? 1 : -1, ink('#3f8062', '#17394a'), ink('#a9d98c', '#58838f'), s);
-    else leafFan(ctx, x, HORIZON + 18, 30 + e() * 20, 7, ink(i % 2 ? '#4c9166' : '#3f8062', i % 2 ? '#1f4454' : '#17394a'), ink('#9fd48a', '#4d7885'), s);
-    if (i % 2) dandelion(ctx, x + 20, HORIZON + 16, 28 + e() * 26, 5 + e() * 3, ink('#6faa78', '#3a6170'), ink('#fff6cf', '#dceeee'), s);
+  const dark = ink('#35604f', '#143342');
+  const edge = ink('#c9c98a', '#34606f');
+  for (let i = 0; i < 24; i++) {
+    const x = i * 46 + e() * 30 - 12;
+    if (i % 4 === 1) fern(ctx, x, HORIZON + 22, 44 + e() * 38, e() < 0.5 ? 1 : -1, dark, edge);
+    else leafFan(ctx, x, HORIZON + 24, 24 + e() * 24, 7, dark, edge);
   }
+  mistBand(ctx, fog, HORIZON + 14, 34, 0.55);
 }
 
 export function ground(ctx: Ctx, ink: Ink, spots: Point[]) {
-  const top = HORIZON + 8;
-  const g = ctx.createLinearGradient(0, top, 0, STAGE_H);
-  g.addColorStop(0, ink('#bcd87c', '#648c98'));
-  g.addColorStop(0.35, ink('#8dc063', '#4d7683'));
-  g.addColorStop(1, ink('#4f914f', '#385f6e'));
+  const top = HORIZON + 14;
+  const g = ctx.createLinearGradient(0, top, 0, H);
+  g.addColorStop(0, ink('#ecdf8e', '#65909b'));
+  g.addColorStop(0.22, ink('#b4c66a', '#446f7c'));
+  g.addColorStop(0.65, ink('#6fa65c', '#2f5665'));
+  g.addColorStop(1, ink('#35744e', '#1b3c4b'));
   ctx.fillStyle = g;
-  ctx.fill(shape([[-90, STAGE_H + 60], [-60, top + 6], [140, top - 3], [390, top + 5], [620, top - 4], [STAGE_W + 60, top + 5], [STAGE_W + 90, STAGE_H + 60]]));
-  // Low swells in the meadow
+  ctx.fill(shape([[-90, H + 60], [-60, top + 6], [190, top - 3], [540, top + 5], [850, top - 4], [W + 60, top + 5], [W + 90, H + 60]]));
+  mistBand(ctx, ink('#f3e6b8', '#86aeb8'), top + 4, 40, 0.5);
+  // Soft swells of the ground
   const d = dice(33);
-  for (let i = 0; i < 9; i++) {
-    const y = top + 24 + i * 38;
-    blob(ctx, alpha(ink('#e6f0a0', '#8db1ba'), 0.15), d() * STAGE_W, y, 130 + d() * 150, 7 + i * 1.4);
-  }
-  // Tufts of grass and small flowers, not where Copo stops
-  const petals = ['#ffffff', '#ffd34d', '#f59ac0', '#b79af0'];
+  for (let i = 0; i < 12; i++) haze(ctx, ink('#e3dc98', '#7fa9b4'), d() * W, top + 40 + i * 36, 170 + d() * 190, 13 + i * 1.5, 0.3);
+  // A little grass, and flowers that are only points of light
   ctx.lineCap = 'round';
-  for (let i = 0; i < 95; i++) {
-    const [x, v, kind] = [d() * STAGE_W, d(), d()];
-    const y = top + 14 + v * (STAGE_H - top - 20);
-    const k = 0.6 + v * 0.8;
-    if (spots.some((s) => Math.hypot(s.x - x, (s.y - y) * 1.6) < 46)) continue;
-    if (kind < 0.62) {
-      ctx.strokeStyle = ink('#5b9f57', '#2d5362');
-      ctx.lineWidth = 1.6 * k;
-      ctx.beginPath();
-      for (const b of [-1, 0, 1]) {
-        ctx.moveTo(x + b * 2 * k, y);
-        ctx.quadraticCurveTo(x + b * 3 * k, y - 6 * k, x + b * 6 * k, y - (10 - Math.abs(b) * 3) * k);
-      }
-      ctx.stroke();
-    } else {
-      const c = ink(petals[i % 4], '#a5c5cb');
-      ctx.strokeStyle = ink('#5b9f57', '#2d5362');
-      ctx.lineWidth = 1.4 * k;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x, y - 7 * k);
-      ctx.stroke();
-      for (let p = 0; p < 5; p++) blob(ctx, c, x + Math.cos(p * 1.257) * 2.7 * k, y - 8 * k + Math.sin(p * 1.257) * 2.2 * k, 1.9 * k);
-      blob(ctx, ink('#f5a623', '#9dbcc3'), x, y - 8 * k, 1.5 * k);
+  for (let i = 0; i < 120; i++) {
+    const [x, v, kind] = [d() * W, d(), d()];
+    const y = top + 16 + v * (H - top - 24);
+    const k = 0.7 + v * 0.9;
+    if (spots.some((s) => Math.hypot(s.x - x, (s.y - y) * 1.6) < 62)) continue;
+    ctx.strokeStyle = ink('#40704f', '#244857');
+    ctx.lineWidth = 1.5 * k;
+    ctx.beginPath();
+    for (const b of [-1.4, -0.5, 0.4, 1.3]) {
+      ctx.moveTo(x + b * 2 * k, y);
+      ctx.quadraticCurveTo(x + b * 3 * k, y - 7 * k, x + b * 6 * k, y - (13 - Math.abs(b) * 4) * k);
     }
+    ctx.stroke();
+    if (kind > 0.72) blob(ctx, ink(['#fff1c4', '#ffc9a0', '#f7b6c2'][i % 3], '#8fb6bf'), x, y - 14 * k, 2 * k);
   }
 }
 
-/** Dark plants close to the player. They frame the lower corners and never reach the paths. */
-export function front(ctx: Ctx, time: number, colored: number) {
-  const dark = '#071620';
-  const light = GREY('', '#3d6f7f');
-  const s = (i: number) => Math.sin(time * 0.9 + i * 1.7) * 3;
-  const mid = '#0e2835';
-  const floor = ctx.createLinearGradient(0, STAGE_H - 70, 0, STAGE_H);
-  floor.addColorStop(0, 'rgba(6, 20, 30, 0)');
-  floor.addColorStop(1, 'rgba(6, 20, 30, 0.75)');
-  ctx.fillStyle = floor;
-  ctx.fillRect(0, STAGE_H - 70, STAGE_W, 70);
+/** Large dark shapes right in front of the player, out of focus. They frame the picture. */
+export function near(ctx: Ctx) {
+  blurred(ctx, W, H, (c) => {
+    limb(c, [[-34, H + 40], [-24, H * 0.6], [-46, H * 0.3], [-20, -40]], 150, 108, NIGHT);
+    limb(c, [[W + 38, H + 40], [W + 22, H * 0.62], [W + 44, H * 0.32], [W + 16, -40]], 146, 116, NIGHT);
+    limb(c, [[-30, 200], [60, 100], [170, 40], [330, -26]], 66, 24, NIGHT);
+    limb(c, [[W + 30, 220], [W - 70, 104], [W - 190, 36], [W - 340, -30]], 68, 24, NIGHT);
+    const d = dice(17);
+    for (let i = 0; i < 26; i++) {
+      const u = i / 25;
+      const side = Math.abs(u - 0.5) * 2;
+      blob(c, NIGHT, u * W, -20, 40 + d() * 30, 24 + side ** 2 * 74 + d() * 14);
+      blob(c, NIGHT, u * W, H + 24, 60 + d() * 30, 38 + side ** 2 * 100 + d() * 18);
+    }
+  });
+}
 
-  for (const [x, size, n] of [[176, 62, 7], [300, 44, 7], [470, 46, 7], [606, 66, 7]]) leafFan(ctx, x, STAGE_H + 14, size, n, mid, '#35606f', s(x));
-  const puff = '#eef8f2';
-  for (const [x, h, r] of [[118, 118, 10], [150, 84, 7], [232, 60, 6], [262, 44, 5], [528, 58, 6], [566, 78, 7], [640, 122, 10], [668, 90, 8]]) {
-    dandelion(ctx, x, STAGE_H + 6, h, r, '#3d6f7f', puff, s(x) * 1.5);
+/** Dark plants close to the player, sharp and moving a little. They never reach the paths. */
+export function front(ctx: Ctx, time: number, bloom: number) {
+  const light = '#24505f';
+  const s = (i: number) => Math.sin(time * 0.8 + i * 1.7) * 4;
+  // Vines hanging from above
+  const d = dice(61);
+  for (const x of [118, 176, 206, 262, 318, 742, 806, 858, 884, 946]) {
+    const l = 60 + d() * 90 - Math.max(0, 60 - Math.abs(x - W / 2) * 0.16);
+    const sway = s(x) * 1.4;
+    ctx.strokeStyle = NIGHT;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x, -5);
+    ctx.quadraticCurveTo(x + 5, l * 0.5, x + sway, l);
+    ctx.stroke();
+    for (let i = 2; i < l / 11; i++) {
+      const u = (i * 11) / l;
+      const side = i % 2 ? 1 : -1;
+      blob(ctx, NIGHT, x + 5 * Math.sin(u * 3) + sway * u * u + side * 5, u * l, 6.5, 2.8, side * 0.7);
+    }
+    glow(ctx, '#bfeaf0', x + sway, l + 3, 17, 0.55);
+    blob(ctx, '#d6f6f6', x + sway, l + 3, 2.6);
   }
-  fern(ctx, 88, STAGE_H + 8, 168, 1, dark, light, s(1));
-  fern(ctx, 214, STAGE_H + 8, 66, -1, dark, light, s(2));
-  fern(ctx, 698, STAGE_H + 8, 176, -1, dark, light, s(3));
-  fern(ctx, 586, STAGE_H + 8, 86, 1, dark, light, s(4));
-  leafFan(ctx, 24, STAGE_H + 20, 138, 9, dark, light, s(5));
-  leafFan(ctx, 122, STAGE_H + 20, 78, 7, dark, light, s(6));
-  leafFan(ctx, 748, STAGE_H + 20, 142, 9, dark, light, s(7));
-  leafFan(ctx, 652, STAGE_H + 20, 80, 7, dark, light, s(8));
-  leafFan(ctx, 384, STAGE_H + 26, 52, 9, dark, light, s(9));
-  if (colored > 0) glow(ctx, '#ffe9a8', STAGE_W / 2, STAGE_H, 420, 0.18 * colored);
+  for (const [x, size] of [[232, 74], [394, 48], [528, 58], [668, 50], [826, 78]]) leafFan(ctx, x, H + 18, size, 7, '#0a1f2b', light, s(x));
+  for (const [x, h, r] of [[222, 150, 12], [252, 104, 9], [312, 78, 7], [742, 76, 7], [806, 112, 9], [842, 156, 12]]) dandelion(ctx, x, H + 6, h, r, '#2d5b6a', '#e3f4f0', s(x) * 1.5);
+  fern(ctx, 128, H + 8, 224, 1, NIGHT, light, s(1));
+  fern(ctx, 282, H + 8, 88, -1, NIGHT, light, s(2));
+  fern(ctx, 934, H + 8, 232, -1, NIGHT, light, s(3));
+  fern(ctx, 786, H + 8, 98, 1, NIGHT, light, s(4));
+  leafFan(ctx, 44, H + 24, 172, 9, NIGHT, light, s(5));
+  leafFan(ctx, 180, H + 24, 98, 7, NIGHT, light, s(6));
+  leafFan(ctx, W - 40, H + 24, 178, 9, NIGHT, light, s(7));
+  leafFan(ctx, 878, H + 24, 104, 7, NIGHT, light, s(8));
+  if (bloom > 0) haze(ctx, '#ffd894', W / 2, H, 620, 300, 0.22 * bloom);
+}
+
+/** Banks of mist that drift over the ground. Thin, so that shadows stay clear. */
+export function drift(ctx: Ctx, sun: number, time: number) {
+  const color = mix('#9fc6cf', lightColor(sun), 0.35);
+  const d = dice(52);
+  for (let i = 0; i < 6; i++) {
+    const [x, y, r, v] = [d() * (W + 800), HORIZON + 10 + i * i * 15, 260 + d() * 160, (4 + d() * 7) * (i % 2 ? 1 : -1)];
+    haze(ctx, color, ((((x + time * v) % (W + 800)) + W + 800) % (W + 800)) - 400, y, r, 30 + i * 5, 0.26 - i * 0.02);
+  }
 }

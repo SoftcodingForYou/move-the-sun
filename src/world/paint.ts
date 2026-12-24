@@ -1,10 +1,15 @@
 // Small drawing helpers shared by the landscape, the things and Copo.
 
-import { alpha, type Ink } from './colors';
-import { SHEET_H, SHEET_W, partsOf, type Part, type Pt } from './shapes';
-import type { Thing } from './shadow';
+import { GREY, alpha, mix, type Ink } from './colors';
+import { SHEET_H, SHEET_W, partsOf, type Part, type PictureKind, type Pt } from './shapes';
 
 type Ctx = CanvasRenderingContext2D;
+
+export interface Picture {
+  kind: PictureKind;
+  w: number;
+  h: number;
+}
 
 /** A smooth line through all the points (Catmull-Rom). */
 export function trace(p: Path2D, pts: Pt[], curve: boolean, closed: boolean) {
@@ -51,7 +56,7 @@ interface Ready {
 const ready = new Map<string, { parts: Ready[]; outline: Path2D }>();
 
 /** The parts of a thing at its own size, foot at 0,0, and all of its outline as one path. */
-function build({ kind, w, h }: Thing) {
+function build({ kind, w, h }: Picture) {
   const key = `${kind} ${w} ${h}`;
   let r = ready.get(key);
   if (!r) {
@@ -68,29 +73,33 @@ function build({ kind, w, h }: Thing) {
   return r;
 }
 
-export const outlineOf = (t: Thing) => build(t).outline;
+const DARK = '#071824';
+
+export const outlineOf = (t: Picture) => build(t).outline;
 
 /** Draws a thing with its foot at 0,0. `side`: where the sun is from here, -1 (left) .. 1 (right). */
-export function paintThing(ctx: Ctx, t: Thing, ink: Ink, side: number, rim: string) {
+export function paintThing(ctx: Ctx, t: Picture, ink: Ink, side: number, rim: string) {
   const { parts, outline } = build(t);
   const k = t.w / SHEET_W;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.strokeStyle = ink('#2c2a3c', '#0d2230');
-  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = DARK;
+  ctx.lineWidth = 3;
   ctx.stroke(outline);
+  // Against the light: nearly a silhouette, with only a hint of its own colours. Windows shine.
+  const shade = (c: string) => (c === '#ffdf8c' ? '#ffd27a' : mix(ink(c), DARK, ink === GREY ? 0.62 : 0.24));
 
   const edge = ctx.createLinearGradient(-side * t.w * 0.5, -t.h * 0.3, side * t.w * 0.5, -t.h * (1 - 0.3 * Math.abs(side)));
   edge.addColorStop(0.35, alpha(rim, 0));
   edge.addColorStop(1, alpha(rim, 0.95));
   for (const { part, path } of parts) {
     if (part.line) {
-      ctx.strokeStyle = ink(part.color);
+      ctx.strokeStyle = shade(part.color);
       ctx.lineWidth = part.line * k;
       ctx.stroke(path);
       continue;
     }
-    ctx.fillStyle = ink(part.color);
+    ctx.fillStyle = shade(part.color);
     ctx.fill(path);
     if (part.deco) continue;
     ctx.save();
@@ -108,7 +117,7 @@ export function paintThing(ctx: Ctx, t: Thing, ink: Ink, side: number, rim: stri
   ctx.clip(outline);
   const g = ctx.createLinearGradient(0, -t.h, 0, 0);
   g.addColorStop(0.3, 'rgba(12, 28, 52, 0)');
-  g.addColorStop(1, 'rgba(12, 28, 52, 0.42)');
+  g.addColorStop(1, 'rgba(12, 28, 52, 0.62)');
   ctx.fillStyle = g;
   ctx.fillRect(-t.w, -t.h, 2 * t.w, t.h);
   ctx.restore();
@@ -209,4 +218,51 @@ export function dandelion(ctx: Ctx, x: number, y: number, h: number, r: number, 
   }
   ctx.fill();
   blob(ctx, puff, hx, hy, r * 0.28);
+}
+
+/** A tapering branch or trunk along some points. */
+export function limb(ctx: Ctx, pts: Pt[], from: number, to: number, color: string | CanvasGradient) {
+  const left: Pt[] = [];
+  const right: Pt[] = [];
+  pts.forEach(([x, y], i) => {
+    const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const w = (from + (to - from) * (i / (pts.length - 1))) / 2;
+    const [nx, ny] = [(-(b[1] - a[1]) / l) * w, ((b[0] - a[0]) / l) * w];
+    left.push([x + nx, y + ny]);
+    right.unshift([x - nx, y - ny]);
+  });
+  ctx.fillStyle = color;
+  ctx.fill(shape([...left, ...right]));
+}
+
+/** Paints something out of focus, over a picture `w` × `h`: painted tiny and enlarged in steps, which works
+ *  alike in every browser. For things that are painted rarely. */
+export function blurred(ctx: Ctx, w: number, h: number, paint: (ctx: Ctx) => void) {
+  const sizes = [22, 11, 4]; // how many times smaller, step by step (1056 × 792 divides evenly by each)
+  let from: HTMLCanvasElement | null = null;
+  for (const n of sizes) {
+    const c = document.createElement('canvas').getContext('2d')!;
+    Object.assign(c.canvas, { width: Math.ceil(w / n), height: Math.ceil(h / n) });
+    c.imageSmoothingQuality = 'high';
+    if (from) c.drawImage(from, 0, 0, w / n, h / n);
+    else {
+      c.scale(1 / n, 1 / n);
+      paint(c);
+    }
+    from = c.canvas;
+  }
+  ctx.save();
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(from!, 0, 0, w, h);
+  ctx.restore();
+}
+
+/** A wide soft patch of light or mist. */
+export function haze(ctx: Ctx, color: string, x: number, y: number, rx: number, ry: number, strength: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(rx / ry, 1);
+  glow(ctx, color, 0, 0, ry, strength);
+  ctx.restore();
 }
