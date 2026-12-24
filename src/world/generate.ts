@@ -6,7 +6,7 @@
 
 import { dice } from './colors';
 import { LEVELS, type Level, type Spot } from './levels';
-import { DROP, SLIDE, bridge, shadowPoint, type Point, type Thing, type ThingKind } from './shadow';
+import { DROP, SLIDE, bridge, shadowPoint, type Point, type LetterKind, type Thing, type ThingKind } from './shadow';
 
 /** Where things and spots may be: on the ground, and not behind the dark plants in the corners. */
 const inside = ({ x, y }: Point) => x > 120 && x < 936 && y > 312 && y < 640 && (y < 560 || (x > 250 && x < 806));
@@ -14,7 +14,8 @@ const inside = ({ x, y }: Point) => x > 120 && x < 936 && y > 312 && y < 640 && 
 /** Things may stand a little further out than spots. */
 const stands = (t: Point) => inside(t) || (t.x > 90 && t.x < 966 && t.y > 285 && t.y < 560);
 
-const WIDTH: Record<ThingKind, number> = { arbol: 0.75, casa: 0.78, torre: 0.56 };
+type LevelKind = Exclude<ThingKind, LetterKind>;
+const WIDTH: Record<LevelKind, number> = { arbol: 0.75, casa: 0.78, torre: 0.56 };
 export const HOME = { w: 122, h: 80 };
 const COPO = 70; // its height
 
@@ -105,7 +106,7 @@ function attempt(roll: () => number, { hops, treats, turn }: Challenge): Level |
 
   const put = (at: Point, h: number): Thing => {
     const r = roll();
-    const kind: ThingKind = r < 0.5 ? 'arbol' : r < 0.78 ? 'casa' : 'torre';
+    const kind: LevelKind = r < 0.5 ? 'arbol' : r < 0.78 ? 'casa' : 'torre';
     const t = { kind, x: Math.round(at.x), y: Math.round(at.y), w: Math.round(h * WIDTH[kind]), h: Math.round(h) };
     things.push(t);
     return t;

@@ -5,6 +5,7 @@ import { timeOfDay } from '../world/clock';
 import { brightness } from '../world/colors';
 import { SHEET_H, partsOf, turn } from '../world/shapes';
 import { challenge, generate, problem, stepsTo } from '../world/generate';
+import { TITLE } from '../world/title';
 import { World } from '../world/world';
 
 const tree: Thing = { kind: 'arbol', x: 300, y: 300, w: 80, h: 120 };
@@ -28,6 +29,16 @@ describe('shadows', () => {
   });
 });
 
+describe('the title', () => {
+  it('plays by itself: the letters give Copo a way home, but only when the sun moves', () => {
+    const w = new World(-1, TITLE);
+    for (let t = 0; t < 3; t += DT) w.step(DT, still);
+    expect(w.walk).toBeNull();
+    for (let t = 0; t < 8 && !w.done; t += DT) w.step(DT, { dir: 0, target: -0.6 });
+    expect(w.done).toBe(true);
+  });
+});
+
 describe('the clock', () => {
   it('goes from morning to evening with the sun', () => {
     expect([-1, -0.5, 0, 0.26, 1].map(timeOfDay)).toEqual(['06:00', '09:00', '12:00', '13:35', '18:00']);
@@ -36,7 +47,7 @@ describe('the clock', () => {
 
 describe('the picture and the rules agree', () => {
   it('things are as high as the rules say, and their pieces run clockwise', () => {
-    for (const kind of ['arbol', 'casa', 'torre', 'seta'] as const) {
+    for (const kind of ['arbol', 'casa', 'torre', 'seta', 'M', 'U', 'E', 'V', 'L', 'S', 'O'] as const) {
       const solid = partsOf(kind).filter((p) => !p.deco);
       expect(Math.min(...solid.flatMap((p) => p.pts.map(([, y]) => y))), kind).toBeCloseTo(-SHEET_H, 0);
       for (const p of solid) expect(turn(p.pts), kind).toBeGreaterThan(0);

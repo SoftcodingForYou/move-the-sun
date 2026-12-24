@@ -73,6 +73,12 @@ const Mark = ({ d }: { d: string }) => (
   </svg>
 );
 export const CheckMark = () => <Mark d="M4 13l5 5L20 6" />;
+/** The menu sign, drawn: as a letter (☰) it sits too low in its circle. */
+export const Bars = () => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+    <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+  </svg>
+);
 export const CrossMark = () => <Mark d="M6 6l12 12M18 6L6 18" />;
 
 /** The key to press; with a touch screen the round ✓ / ✗ / ☰ buttons are shown instead. */
@@ -81,7 +87,7 @@ export function KeyCap({ btn }: { btn: Btn }) {
   if (source === 'keyboard') return <span className="keycap">{keyLabel(KEYS[btn])}</span>;
   if (btn === 'a') return <span className="round yes">{source === 'touch' ? <CheckMark /> : 'A'}</span>;
   if (btn === 'b') return <span className="round no">{source === 'touch' ? <CrossMark /> : 'B'}</span>;
-  if (btn === 'menu') return <span className="round">☰</span>;
+  if (btn === 'menu') return <span className="round"><Bars /></span>;
   return <span className="keycap">{{ up: '▲', down: '▼', left: '◀', right: '▶' }[btn]}</span>;
 }
 
@@ -108,7 +114,7 @@ export function MenuButton() {
         release('menu');
       }}
     >
-      ☰
+      <Bars />
     </button>
   );
 }

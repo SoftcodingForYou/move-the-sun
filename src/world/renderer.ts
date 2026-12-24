@@ -34,6 +34,7 @@ interface Flower {
 interface Looks {
   flowers: Flower[];
   bloom: number; // 0..1: Copo is home and the colours spread
+  age: number; // seconds since the level began
   last: number;
 }
 const looks = new WeakMap<World, Looks>();
@@ -49,7 +50,7 @@ function looksOf(world: World, time: number): Looks {
         if (!world.level.spots.some((s) => Math.hypot(s.x - f.x, (s.y - f.y) * 1.8) < 26)) flowers.push(f);
       }
     }
-    looks.set(world, (l = { flowers, bloom: 0, last: time }));
+    looks.set(world, (l = { flowers, bloom: 0, age: 0, last: time }));
   }
   return l;
 }
@@ -202,13 +203,13 @@ function thingCard(ctx: Ctx, name: string, t: Picture & { x: number }, ink: Ink,
 /** Cards of earlier levels are thrown away. */
 function forget(world: World) {
   for (const [name, c] of cards) {
-    if (!/^\d/.test(name) || name.startsWith(`${world.index} `)) continue;
+    if (!/^-?\d/.test(name) || name.startsWith(`${world.index} `)) continue;
     c.ctx.canvas.width = c.ctx.canvas.height = 0; // iOS frees the memory at once
     cards.delete(name);
   }
 }
 
-function scene(ctx: Ctx, world: World, time: number, ink: Ink) {
+function scene(ctx: Ctx, world: World, time: number, ink: Ink, pop: number) {
   const { level, sun } = world;
   const at = sunOnStage(sun);
   const c = world.creature;
@@ -248,7 +249,7 @@ function scene(ctx: Ctx, world: World, time: number, ink: Ink) {
   const dir = w ? Math.sign(level.spots[w.to].x - level.spots[world.at].x) * (w.back ? -1 : 1) || 1 : Math.max(-1, Math.min(1, (at.x - c.x) / 200));
   items.push({
     y: c.y + 8,
-    paint: () => card(ctx, 'copo', '', 1, c.x, c.y + 9, [62, 108, 14], (x) => larger(x, 1.22, () => paintCopo(x, 0, 0, { time, walking: !!w, hot: !!w?.back, happy: world.done, dir }))),
+    paint: () => card(ctx, 'copo', '', 1, c.x, c.y + 9, [62, 108, 14], (x) => larger(x, 1.22 * pop, () => paintCopo(x, 0, 0, { time, walking: !!w, hot: !!w?.back, happy: world.done, dir }))),
   });
   items.sort((a, b) => a.y - b.y).forEach((i) => i.paint());
 }
@@ -321,6 +322,7 @@ export function draw(ctx: Ctx, world: World, time: number) {
   const look = looksOf(world, time);
   const dt = Math.max(0, Math.min(0.05, time - look.last));
   look.last = time;
+  look.age += dt;
   if (world.done) look.bloom = Math.min(1, look.bloom + dt / 1.6);
 
   frames++;
@@ -347,12 +349,15 @@ export function draw(ctx: Ctx, world: World, time: number) {
 
   paintShadows(canvasOf(layers.shade, ctx), world, time, shadows, look);
 
-  scene(ctx, world, time, GREY);
+  const u = Math.min(1, look.age / 0.45);
+  const pop = Math.max(0.01, u + Math.sin(u * Math.PI) * 0.25); // Copo pops up when a level begins
+
+  scene(ctx, world, time, GREY, pop);
 
   // The picture in full colour, cut out where the sunlight falls
   const sunlit = canvasOf(layers.sunlit, ctx);
   sunlit.globalCompositeOperation = 'source-over';
-  scene(sunlit, world, time, LIT);
+  scene(sunlit, world, time, LIT, pop);
   sunlit.globalCompositeOperation = 'destination-in';
   sunlit.fillStyle = sunshine(sunlit, sun, look.bloom, (sunny) => `rgba(0, 0, 0, ${sunny})`);
   sunlit.fillRect(0, 0, WORLD_W, WORLD_H);

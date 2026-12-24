@@ -12,7 +12,9 @@ export const DROP = 0.6;
  *  and more so for wide things: where the picture shows a bridge, there has to be one. */
 export const tolerance = (t: Thing) => Math.max(30, t.w * 0.55);
 
-export type ThingKind = 'arbol' | 'casa' | 'torre';
+/** The letters of the title are things, too. */
+export type LetterKind = 'M' | 'U' | 'E' | 'V' | 'L' | 'S' | 'O';
+export type ThingKind = 'arbol' | 'casa' | 'torre' | LetterKind;
 
 export interface Thing {
   kind: ThingKind;

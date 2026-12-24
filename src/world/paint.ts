@@ -65,7 +65,10 @@ function build({ kind, w, h }: Picture) {
       const pts = part.pts.map(([x, y]) => [(x * w) / SHEET_W, (y * h) / SHEET_H] as Pt);
       const path = new Path2D();
       trace(path, pts, part.curve, !part.line);
+      const hole = part.hole?.map(([x, y]) => [(x * w) / SHEET_W, (y * h) / SHEET_H] as Pt).reverse();
+      if (hole) trace(path, hole, true, true);
       if (!part.deco) trace(outline, pts, part.curve, true);
+      if (hole) trace(outline, hole, true, true);
       return { part, path };
     });
     ready.set(key, (r = { parts, outline }));
@@ -84,7 +87,8 @@ export function paintThing(ctx: Ctx, t: Picture, ink: Ink, side: number, rim: st
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.strokeStyle = DARK;
-  ctx.lineWidth = 3;
+  const bright = parts.some((p) => p.part.bright);
+  ctx.lineWidth = bright ? 9 : 3;
   ctx.stroke(outline);
   // Against the light: nearly a silhouette, with only a hint of its own colours. Windows shine.
   const shade = (c: string) => (c === '#ffdf8c' ? '#ffd27a' : mix(ink(c), DARK, ink === GREY ? 0.62 : 0.24));
@@ -99,7 +103,7 @@ export function paintThing(ctx: Ctx, t: Picture, ink: Ink, side: number, rim: st
       ctx.stroke(path);
       continue;
     }
-    ctx.fillStyle = shade(part.color);
+    ctx.fillStyle = part.bright ? ink(part.color, '#9fc3ca') : shade(part.color);
     ctx.fill(path);
     if (part.deco) continue;
     ctx.save();
@@ -117,7 +121,7 @@ export function paintThing(ctx: Ctx, t: Picture, ink: Ink, side: number, rim: st
   ctx.clip(outline);
   const g = ctx.createLinearGradient(0, -t.h, 0, 0);
   g.addColorStop(0.3, 'rgba(12, 28, 52, 0)');
-  g.addColorStop(1, 'rgba(12, 28, 52, 0.62)');
+  g.addColorStop(1, bright ? 'rgba(74, 52, 60, 0.4)' : 'rgba(12, 28, 52, 0.62)');
   ctx.fillStyle = g;
   ctx.fillRect(-t.w, -t.h, 2 * t.w, t.h);
   ctx.restore();

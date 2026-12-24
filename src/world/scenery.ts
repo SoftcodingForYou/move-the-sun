@@ -201,9 +201,9 @@ export function front(ctx: Ctx, time: number, bloom: number) {
   }
   for (const [x, size] of [[232, 74], [394, 48], [528, 58], [668, 50], [826, 78]]) leafFan(ctx, x, H + 18, size, 7, '#0a1f2b', light, s(x));
   for (const [x, h, r] of [[222, 150, 12], [252, 104, 9], [312, 78, 7], [742, 76, 7], [806, 112, 9], [842, 156, 12]]) dandelion(ctx, x, H + 6, h, r, '#2d5b6a', '#e3f4f0', s(x) * 1.5);
-  fern(ctx, 128, H + 8, 224, 1, NIGHT, light, s(1));
+  fern(ctx, 128, H + 8, 178, 1, NIGHT, light, s(1));
   fern(ctx, 282, H + 8, 88, -1, NIGHT, light, s(2));
-  fern(ctx, 934, H + 8, 232, -1, NIGHT, light, s(3));
+  fern(ctx, 944, H + 8, 172, -1, NIGHT, light, s(3));
   fern(ctx, 786, H + 8, 98, 1, NIGHT, light, s(4));
   leafFan(ctx, 44, H + 24, 172, 9, NIGHT, light, s(5));
   leafFan(ctx, 180, H + 24, 98, 7, NIGHT, light, s(6));

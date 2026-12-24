@@ -47,9 +47,9 @@ export function App() {
         className={'stage' + (stage.h > stage.w ? ' portrait' : '') + (settings.upper ? ' upper' : '')}
         style={{ width: stage.w, height: stage.h, transform: `translate(-50%, -50%) scale(${stage.scale})` }}
       >
-        {screen === 'title' && <TitleScreen onStart={() => setScreen('play')} onSettings={() => setShowSettings(true)} />}
+        {screen === 'title' && <TitleScreen paused={showSettings} scale={stage.scale} onStart={() => setScreen('play')} onSettings={() => setShowSettings(true)} />}
         {screen === 'play' && (
-          <Play demo={demo} paused={showSettings} scale={stage.scale} onSettings={() => setShowSettings(true)} onExit={() => setScreen('title')} />
+          <Play demo={demo} paused={showSettings} scale={stage.scale} onSettings={() => setShowSettings(true)} />
         )}
         {showSettings && (
           <SettingsPanel

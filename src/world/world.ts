@@ -32,8 +32,8 @@ export class World {
   private toHome: number[];
   private toTreat: Map<number, number[]>;
 
-  constructor(readonly index: number) {
-    this.level = levelAt(index);
+  constructor(readonly index: number, level: Level = levelAt(index)) {
+    this.level = level;
     this.sun = this.level.sun;
     this.toHome = stepsTo(this.level, this.home);
     this.toTreat = new Map(this.level.spots.flatMap((s, i) => (s.treat ? [[i, stepsTo(this.level, i)] as [number, number[]]] : [])));

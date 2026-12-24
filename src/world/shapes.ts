@@ -4,7 +4,7 @@
 // and stretched to the thing's own size. The top of the picture has to be at -150: the rules
 // (`shadow.ts`) count on the shadow being as long as the thing is high.
 
-import type { ThingKind } from './shadow';
+import type { LetterKind, ThingKind } from './shadow';
 
 export const SHEET_W = 100;
 export const SHEET_H = 150;
@@ -16,6 +16,8 @@ export interface Part {
   curve: boolean; // a smooth line through the points
   color: string; // in the sun; the mist colour follows from it
   deco: boolean; // painted on: no shadow of its own
+  hole?: Pt[]; // cut out of the area (runs the other way round)
+  bright?: boolean; // keeps its light colour against the sun
   line: number; // > 0: a line this wide instead of an area
 }
 
@@ -144,9 +146,36 @@ const mushroom = (): Part[] => [
   ...([[-26, -115, 7], [3, -132, 8], [28, -113, 6], [-4, -107, 5]] as const).map(([x, y, r]) => deco('#f3d9cf', round(x, y, r, r * 0.85))),
 ];
 
+// The letters of the title: broad and a little soft, as if cut out of pale wood.
+const CREAM = '#ffeec4';
+const letter = (pts: Pt[], curve = false, hole?: Pt[]): Part[] => [{ ...solid(CREAM, pts, curve), hole, bright: true }];
+
+/** A broad band along some points, for the S. */
+function band(pts: Pt[], width: number): Pt[] {
+  const sides: [Pt[], Pt[]] = [[], []];
+  pts.forEach(([x, y], i) => {
+    const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [nx, ny] = [((a[1] - b[1]) / l) * (width / 2), ((b[0] - a[0]) / l) * (width / 2)];
+    sides[0].push([x + nx, y + ny]);
+    sides[1].unshift([x - nx, y - ny]);
+  });
+  return [...sides[0], ...sides[1]];
+}
+
+const LETTERS: Record<LetterKind, Part[]> = {
+  M: letter([[-49, 0], [-46, -150], [-22, -150], [0, -82], [22, -150], [46, -150], [49, 0], [22, 0], [21, -84], [8, -44], [-8, -44], [-21, -84], [-22, 0]]),
+  U: letter([[-43, -150], [-16, -150], [-15, -50], [-13.5, -39], [-8.5, -31], [0, -28], [8.5, -31], [13.5, -39], [15, -50], [16, -150], [43, -150], [42, -46], [39.5, -29], [32, -14.5], [18, -4], [0, 0], [-18, -4], [-32, -14.5], [-39.5, -29], [-42, -46]]),
+  E: letter([[-38, 0], [-38, -150], [36, -150], [34, -123], [-11, -123], [-11, -90], [27, -90], [26, -64], [-11, -64], [-11, -27], [36, -27], [38, 0]]),
+  V: letter([[-49, -150], [-21, -150], [0, -50], [21, -150], [49, -150], [15, 0], [-15, 0]]),
+  L: letter([[-36, 0], [-36, -150], [-9, -150], [-9, -27], [36, -27], [38, 0]]),
+  O: letter(round(0, -75, 47, 75), true, round(0, -75, 20, 47)),
+  S: letter(band([[30, -112], [19, -129], [0, -136], [-20, -130], [-28, -112], [-20, -94], [0, -80], [20, -64], [28, -42], [19, -21], [0, -14], [-20, -21], [-31, -39]], 28), true),
+};
+
 /** Everything that can be drawn: what throws shadows by the rules, and the mushroom. */
 export type PictureKind = ThingKind | 'seta';
 
-const PARTS: Record<PictureKind, Part[]> = { seta: mushroom(), arbol: tree(), casa: house(), torre: tower() };
+const PARTS: Record<PictureKind, Part[]> = { ...LETTERS, seta: mushroom(), arbol: tree(), casa: house(), torre: tower() };
 
 export const partsOf = (kind: PictureKind) => PARTS[kind];

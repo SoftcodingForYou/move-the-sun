@@ -183,58 +183,80 @@ button {
   background: var(--paper);
   border: 4px solid var(--ink);
   border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 
 /* ------------------------------------------------------------- title screen */
 
-.title-screen {
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.title-foot {
+  position: absolute;
+  inset: auto 0 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 26px;
-  padding: 24px;
-  text-align: center;
-  cursor: pointer;
+  gap: 8px;
+  pointer-events: none; /* the sun can be dragged here, too */
 }
 
-.title-screen h1 {
+.title-foot p {
   margin: 0;
-  font-size: 84px;
-  line-height: 1.05;
-  color: var(--title);
-  text-shadow: var(--lettering);
+  font-size: 18px;
+  color: #cfe3e4;
+  text-shadow: 0 0 8px #04101a, 0 0 3px #04101a;
 }
 
-.press {
-  margin: 0;
-  padding: 8px 24px;
-  font-size: 32px;
-  background: var(--paper);
-  border: 4px solid var(--ink);
-  border-radius: 12px;
-  box-shadow: var(--depth);
+.play {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 2px 30px 5px 38px;
+  font-size: 34px;
+  font-weight: 700;
+  color: #4a2a12;
+  background: radial-gradient(ellipse at 50% 20%, #fff6d2, #ffd77c 65%, #ffb95c);
+  border: 0;
+  border-radius: 40px;
+  box-shadow: 0 0 34px rgba(255, 208, 120, 0.55), inset 0 -4px 0 rgba(190, 100, 40, 0.25);
+  pointer-events: auto;
+  animation: shine 3.4s ease-in-out infinite;
 }
 
-.keys-help,
-.for-adults {
-  margin: 0;
-  max-width: 560px;
-  padding: 6px 16px;
-  font-size: 20px;
-  background: rgba(255, 253, 244, 0.85);
-  border-radius: 12px;
+.play .keycap {
+  font-size: 17px;
+  opacity: 0.8;
+}
+
+.play .round {
+  font-size: 26px;
+}
+
+.play:active {
+  transform: scale(0.96);
+}
+
+@keyframes shine {
+  50% {
+    box-shadow: 0 0 54px rgba(255, 214, 130, 0.9), inset 0 -4px 0 rgba(190, 100, 40, 0.25);
+  }
 }
 
 /* ------------------------------------------------------------- Mueve el sol */
 
 :root {
   --around: #07141d;
-  --title: #ffb02e;
-}
-
-.title-screen {
-  background: linear-gradient(#8fd0ea, #ffe6b0 45%, #f3c274 45%);
 }
 
 .world {
@@ -244,26 +266,31 @@ button {
   touch-action: none; /* dragging moves the sun, not the page */
 }
 
-.level,
-.clock {
+.hud {
   position: absolute;
   top: 12px;
   left: 12px;
-  margin: 0;
-  min-width: 48px;
-  padding: 4px 10px;
-  font-size: 26px;
-  font-weight: 700;
-  text-align: center;
-  background: var(--paper);
-  border: 4px solid var(--ink);
-  border-radius: 12px;
+  display: flex;
+  gap: 10px;
   pointer-events: none;
 }
 
+.level,
 .clock {
-  left: 72px;
-  min-width: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 12px 0.12em; /* Andika's numbers sit a little low in their line */
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 12px;
+}
+
+.clock {
+  min-width: 96px;
   font-variant-numeric: tabular-nums; /* the numbers don't jump about */
 }
 

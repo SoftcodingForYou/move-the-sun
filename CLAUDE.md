@@ -2,7 +2,7 @@
 
 A shadow puzzle in Spanish for children of about 5, by the makers of Vozimón. **This is a base to build on,
 not the finished game**: the rules, input and structure work and are tested. The final look exists for the
-meadow (levels 1-3); the title screen, the sounds and further landscapes are still to come.
+meadow and the title screen; the sounds and further landscapes are still to come.
 
 ## Product requirements (from the client)
 
@@ -52,12 +52,11 @@ meadow (levels 1-3); the title screen, the sounds and further landscapes are sti
 
 ## Next steps
 
-1. Creature, things and landscape in the final style; the title screen should show the idea by itself
-   (a sun wandering, shadows sweeping over the ground).
+1. Shadow riddles, and counting the treats.
 2. Show how it works without words: e.g. a hand that drags the sun in the first level, and again after a while without a bridge.
 3. More levels, each with one new idea: things of different height, a tower far away whose shadow links two
    other spots, long shadows over several spots, side paths with treats.
-4. A level picker, sounds and an ending. Then logo, icons (`public/`) and screenshots for the README.
+4. A level picker, sounds and an ending. README pictures are in `docs/screenshots`: take new ones when the look changes.
 
 ## Privacy (hard rule)
 
@@ -109,5 +108,6 @@ worth reading. Read it, copy from it, but don't change it from here.
   lists of parts), `paint.ts` (drawing helpers), `copo.ts` (Copo, igloo, treats), `colors.ts`, `clock.ts`.
 - `game/save.ts` – settings and the level reached (`nivel.v1`).
 - `system/` – `keys.ts`, `input.ts`, `audio.ts`, `stage.ts` (fits the stage into the window).
-- `components/` – TitleScreen, Play (loop, finger, canvas), SettingsPanel, shared `ui.tsx`.
+- `components/` – WorldCanvas (loop, finger, canvas; shared), TitleScreen (a level that plays itself, `world/title.ts`:
+  its letters are things that throw shadows), Play, SettingsPanel, shared `ui.tsx`.
 - Test URL (nothing is saved): `?demo=play&nivel=2`.
